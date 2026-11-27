@@ -1,7 +1,10 @@
 import { C, RESULT_COLORS, type ResultKey } from '@/art/palette';
-import { renderTargetBoard } from '@/art/composite';
-import { drawTarget } from '@/art/sprites';
-import { bayer, raster, rect } from '@/art/pixel';
+import { drawEmbeddedArrow } from '@/art/composite';
+import { ARCHER_HAND, BOW_GRIP, BOW_POS, SCENE_H, SCENE_W, TARGET, drawArcher, drawBackdrop, drawBow, drawCloud, drawTarget } from '@/art/sprites';
+import { noise, raster } from '@/art/pixel';
+import { landingFor } from '@/game/landing';
+import { arrivalAngle } from '@/game/flight';
+import { scoreTier } from '@/lib/tiers';
 import { formatDateLong, formatNumber } from '@/lib/format';
 import { SITE_URL } from '@/config';
 import type { ResultsSummary } from '@core/types.ts';
@@ -24,133 +27,144 @@ async function fontsReady() {
   }
 }
 
+/** The range with this day's arrows in the target, at 1× scene resolution. */
+export function renderRangeWithShots(summary: Pick<ResultsSummary, 'shots' | 'date' | 'scoringVersion'>) {
+  const r = raster(SCENE_W, SCENE_H);
+  r.ctx.drawImage(drawBackdrop().canvas, 0, 0);
+  r.ctx.drawImage(drawCloud(42, 15, 1).canvas, 18, 10);
+  r.ctx.drawImage(drawCloud(30, 11, 4).canvas, 120, 30);
+  const t = drawTarget(TARGET.R);
+  r.ctx.drawImage(t.canvas, Math.round(TARGET.x - t.w / 2), Math.round(TARGET.y - t.h / 2));
+  for (const s of [...summary.shots].sort((a, b) => a.index - b.index)) {
+    const L = landingFor(s, summary.date, summary.scoringVersion);
+    const x = TARGET.x + L.ux * TARGET.R;
+    const y = TARGET.y + L.uy * TARGET.R;
+    if (L.hit) {
+      r.ctx.fillStyle = C.ink;
+      r.ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+    }
+    drawEmbeddedArrow(r.ctx, x, y, arrivalAngle(x, y), L.hit ? 1 : 0.55);
+  }
+  r.ctx.drawImage(drawArcher(0).canvas, BOW_POS.x + BOW_GRIP.x - ARCHER_HAND.x, BOW_POS.y + BOW_GRIP.y - ARCHER_HAND.y);
+  r.ctx.drawImage(drawBow().canvas, BOW_POS.x, BOW_POS.y);
+  return r;
+}
+
 /**
- * Shareable result card. Never contains question text or correct answers —
- * only the score, the seven coloured outcomes and the target.
+ * Shareable result card (1080×1350). Never contains question text or correct
+ * answers — only the score, tier, real percentile, seven outcomes and the target.
  */
 export async function renderShareCard(summary: ResultsSummary): Promise<HTMLCanvasElement> {
   await fontsReady();
-  const lw = CARD_W / S;
-  const lh = Math.ceil(CARD_H / S);
-  const art = raster(lw, lh);
-  // paper background with a faint checker texture
-  rect(art, 0, 0, lw, lh, C.cream);
-  art.ctx.fillStyle = C.paper;
-  for (let y = 0; y < lh; y += 1) for (let x = (y % 4) * 2; x < lw; x += 8) if (bayer(x, y) < 0.5) art.ctx.fillRect(x, y, 1, 1);
-  // notched ink frame + gold inner line
-  const n = 3;
-  rect(art, n, 0, lw - 2 * n, 3, C.ink);
-  rect(art, n, lh - 3, lw - 2 * n, 3, C.ink);
-  rect(art, 0, n, 3, lh - 2 * n, C.ink);
-  rect(art, lw - 3, n, 3, lh - 2 * n, C.ink);
-  rect(art, 2, 2, 3, 3, C.ink);
-  rect(art, lw - 5, 2, 3, 3, C.ink);
-  rect(art, 2, lh - 5, 3, 3, C.ink);
-  rect(art, lw - 5, lh - 5, 3, 3, C.ink);
-  for (let x = 8; x < lw - 8; x += 2) {
-    art.ctx.fillStyle = C.gold;
-    art.ctx.fillRect(x, 7, 1, 1);
-    art.ctx.fillRect(x, lh - 8, 1, 1);
-  }
-  // logo target
-  const logo = drawTarget(9);
-  const logoX = 58;
-  art.ctx.drawImage(logo.canvas, logoX, 16);
-  // the day's board
-  const board = renderTargetBoard(summary.shots, summary.date, summary.scoringVersion, 38);
-  const boardY = 146;
-  art.ctx.drawImage(board.canvas, Math.round((lw - board.w) / 2), boardY);
-  // seven pips
-  const pip = 15;
-  const gap = 4;
-  const total = 7 * pip + 6 * gap;
-  const px0 = Math.round((lw - total) / 2);
-  const pipY = boardY + board.h + 6;
-  for (let i = 0; i < 7; i++) {
-    const s = summary.shots.find((x) => x.index === i);
-    const x = px0 + i * (pip + gap);
-    rect(art, x, pipY, pip, pip, C.ink);
-    const col = s ? RESULT_COLORS[s.result as ResultKey] : { base: C.sand, light: C.cream, dark: C.sandDark };
-    rect(art, x + 2, pipY + 2, pip - 4, pip - 4, col.base);
-    rect(art, x + 2, pipY + 2, pip - 4, 2, col.light);
-    rect(art, x + 2, pipY + 2, 2, pip - 4, col.light);
-  }
-
   const out = document.createElement('canvas');
   out.width = CARD_W;
   out.height = CARD_H;
   const ctx = out.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(art.canvas, 0, 0, lw * S, lh * S);
 
-  const outlined = (text: string, x: number, y: number, font: string, fill: string, stroke = C.ink, sw = 12, shadow?: string) => {
+  // night stage with pixel stars
+  const grad = ctx.createLinearGradient(0, 0, 0, CARD_H);
+  grad.addColorStop(0, '#1b1430');
+  grad.addColorStop(1, '#2a2046');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  for (let i = 0; i < 70; i++) {
+    const x = Math.floor(noise(i, 3) * CARD_W);
+    const y = Math.floor(noise(i, 5) * CARD_H);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,229,143,.55)' : 'rgba(171,143,243,.45)';
+    ctx.fillRect(x - (x % 4), y - (y % 4), 4, 4);
+  }
+
+  const outlined = (text: string, x: number, y: number, font: string, fill: string, sw = 12, shadow?: string) => {
     ctx.font = font;
     ctx.lineJoin = 'miter';
     ctx.miterLimit = 2;
     if (shadow) {
       ctx.lineWidth = sw;
       ctx.strokeStyle = shadow;
-      ctx.strokeText(text, x + sw * 0.7, y + sw * 0.7);
+      ctx.strokeText(text, x, y + sw);
       ctx.fillStyle = shadow;
-      ctx.fillText(text, x + sw * 0.7, y + sw * 0.7);
+      ctx.fillText(text, x, y + sw);
     }
     ctx.lineWidth = sw;
-    ctx.strokeStyle = stroke;
+    ctx.strokeStyle = '#0f0b1c';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
   };
 
-  ctx.textBaseline = 'alphabetic';
   // wordmark
+  const logo = drawTarget(9);
+  ctx.font = '700 104px "Orbia Digits", "Pixelify Sans"';
+  const wordW = ctx.measureText('RBIA').width;
+  const logoPx = logo.w * S;
+  const lx = Math.round((CARD_W - (logoPx + 12 + wordW)) / 2);
+  ctx.drawImage(logo.canvas, lx, 52, logoPx, logo.h * S);
   ctx.textAlign = 'left';
-  outlined('RBIA', logoX * S + logo.w * S + 10, 16 * S + logo.h * S - 14, '700 120px "Orbia Digits", "Pixelify Sans"', C.cream, C.ink, 14, C.purple);
+  outlined('RBIA', lx + logoPx + 12, 52 + logo.h * S - 12, '700 104px "Orbia Digits", "Pixelify Sans"', C.cream, 14, C.purple);
   ctx.textAlign = 'center';
-  ctx.fillStyle = C.inkSoft;
-  ctx.font = '400 34px Silkscreen';
-  ctx.fillText(`DAILY #${summary.challengeNumber} · ${formatDateLong(summary.date).toUpperCase()}`, CARD_W / 2, 262);
+  ctx.fillStyle = 'rgba(251,245,234,.7)';
+  ctx.font = '400 30px Silkscreen';
+  ctx.fillText(`DAILY #${summary.challengeNumber} · ${formatDateLong(summary.date).toUpperCase()}`, CARD_W / 2, 222);
+
+  // the range, framed
+  const scene = renderRangeWithShots(summary);
+  const sx = 60;
+  const sy = 256;
+  const sw = 960;
+  const sh = 640;
+  ctx.fillStyle = '#4a3b74';
+  ctx.fillRect(sx - 12, sy - 12, sw + 24, sh + 24);
+  ctx.fillStyle = '#0f0b1c';
+  ctx.fillRect(sx - 6, sy - 6, sw + 12, sh + 12);
+  ctx.drawImage(scene.canvas, sx, sy, sw, sh);
 
   // score
+  const tier = scoreTier(summary.totalScore);
+  ctx.fillStyle = C.gold;
+  ctx.font = '700 44px "Orbia Digits", "Pixelify Sans"';
+  ctx.fillText(tier.toUpperCase(), CARD_W / 2, 970);
   ctx.font = '700 150px "Orbia Digits", "Pixelify Sans"';
   const scoreText = formatNumber(summary.totalScore);
   const scoreW = ctx.measureText(scoreText).width;
-  ctx.font = '600 64px "Orbia Digits", "Pixelify Sans"';
+  ctx.font = '400 56px "Orbia Digits", "Pixelify Sans"';
   const maxText = ` / ${formatNumber(summary.maxScore)}`;
   const maxW = ctx.measureText(maxText).width;
-  const sx = CARD_W / 2 - (scoreW + maxW) / 2;
+  const x0 = CARD_W / 2 - (scoreW + maxW) / 2;
   ctx.textAlign = 'left';
-  outlined(scoreText, sx, 420, '700 150px "Orbia Digits", "Pixelify Sans"', C.gold, C.ink, 14, C.ink);
-  ctx.fillStyle = C.inkSoft;
-  ctx.font = '600 64px "Orbia Digits", "Pixelify Sans"';
-  ctx.fillText(maxText, sx + scoreW + 8, 420);
-
-  // percentile ribbon (only with real comparison data)
+  outlined(scoreText, x0, 1118, '700 150px "Orbia Digits", "Pixelify Sans"', C.cream, 14, '#0f0b1c');
+  ctx.fillStyle = 'rgba(251,245,234,.55)';
+  ctx.font = '400 56px "Orbia Digits", "Pixelify Sans"';
+  ctx.fillText(maxText, x0 + scoreW + 8, 1118);
   ctx.textAlign = 'center';
-  const pctl = summary.comparison.percentile;
-  if (pctl !== null) {
-    const label = `BETTER THAN ${pctl}% OF PLAYERS`;
-    ctx.font = '400 38px Silkscreen';
-    const w = ctx.measureText(label).width + 64;
-    const x = CARD_W / 2 - w / 2;
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(x + 8, 470 + 8, w, 72);
-    ctx.fillStyle = C.purple;
-    ctx.fillRect(x, 470, w, 72);
-    ctx.fillStyle = C.purpleLight;
-    ctx.fillRect(x, 470, w, 6);
-    ctx.fillStyle = C.cream;
-    ctx.fillText(label, CARD_W / 2, 520);
+
+  // seven outcome pips
+  const pip = 58;
+  const gap = 14;
+  const total = 7 * pip + 6 * gap;
+  let px0 = CARD_W / 2 - total / 2;
+  const pipY = 1160;
+  for (let i = 0; i < 7; i++) {
+    const s = summary.shots.find((x) => x.index === i);
+    const col = s ? RESULT_COLORS[s.result as ResultKey] : { base: '#3a2d5e', light: '#4a3b74', dark: '#2a2046' };
+    ctx.fillStyle = '#0f0b1c';
+    ctx.fillRect(px0, pipY, pip, pip);
+    ctx.fillStyle = col.base;
+    ctx.fillRect(px0 + 6, pipY + 6, pip - 12, pip - 12);
+    ctx.fillStyle = col.light;
+    ctx.fillRect(px0 + 6, pipY + 6, pip - 12, 6);
+    ctx.fillRect(px0 + 6, pipY + 6, 6, pip - 12);
+    px0 += pip + gap;
   }
 
-  // footer
-  ctx.fillStyle = C.ink;
-  ctx.font = '600 54px "Orbia Digits", "Pixelify Sans"';
-  ctx.fillText('How close can you get?', CARD_W / 2, CARD_H - 112);
-  if (SITE_URL) {
-    ctx.fillStyle = C.purpleDark;
-    ctx.font = '400 32px Silkscreen';
-    ctx.fillText(SITE_URL.toUpperCase(), CARD_W / 2, CARD_H - 58);
-  }
+  // footer line: real percentile when available, tagline, address
+  const pctl = summary.comparison.percentile;
+  ctx.fillStyle = C.cream;
+  ctx.font = '600 44px "Orbia Digits", "Pixelify Sans"';
+  ctx.fillText(pctl !== null ? `Better than ${pctl}% of players` : 'How close can you get?', CARD_W / 2, 1272);
+  ctx.fillStyle = C.goldLight;
+  ctx.font = '400 28px Silkscreen';
+  ctx.fillText(pctl !== null ? (SITE_URL ? `HOW CLOSE CAN YOU GET? · ${SITE_URL.toUpperCase()}` : 'HOW CLOSE CAN YOU GET?') : SITE_URL ? SITE_URL.toUpperCase() : 'PLAY TODAY’S ORBIA', CARD_W / 2, 1320);
   return out;
 }
 

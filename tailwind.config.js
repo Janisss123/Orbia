@@ -5,6 +5,7 @@ export default {
     extend: {
       colors: {
         ink: { DEFAULT: '#271f35', soft: '#4b4060', mute: '#7a6f8c' },
+        night: { DEFAULT: '#1b1430', 2: '#2a2046', 3: '#3a2d5e', line: '#4a3b74' },
         cream: '#fbf5ea',
         paper: '#f3ead8',
         sand: { DEFAULT: '#e6d6b8', dark: '#cdb791' },
@@ -18,6 +19,7 @@ export default {
       },
       fontFamily: {
         display: ['"Orbia Digits"', '"Pixelify Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        body: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         label: ['Silkscreen', '"Pixelify Sans"', 'ui-monospace', 'monospace'],
       },
       keyframes: {
@@ -35,6 +37,10 @@ export default {
         shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
         bob: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
         fadein: { '0%': { opacity: '0', transform: 'translateY(4px)' }, '100%': { opacity: '1', transform: 'none' } },
+        slideup: { '0%': { opacity: '0', transform: 'translateY(24px)' }, '100%': { opacity: '1', transform: 'none' } },
+        floatup: { '0%': { opacity: '0', transform: 'translateY(6px) scale(.8)' }, '20%': { opacity: '1', transform: 'translateY(0) scale(1.1)' }, '100%': { opacity: '0', transform: 'translateY(-28px) scale(1)' } },
+        twinkle: { '0%,100%': { opacity: '.25' }, '50%': { opacity: '.9' } },
+        glow: { '0%,100%': { boxShadow: '0 0 0 0 rgba(246,196,69,.0), 0 5px 0 0 #271f35' }, '50%': { boxShadow: '0 0 0 6px rgba(246,196,69,.25), 0 5px 0 0 #271f35' } },
       },
       animation: {
         pop: 'pop 520ms cubic-bezier(.2,.9,.3,1.2) both',
@@ -43,6 +49,9 @@ export default {
         shimmer: 'shimmer 3.5s linear infinite',
         bob: 'bob 2.4s ease-in-out infinite',
         fadein: 'fadein 220ms ease-out both',
+        slideup: 'slideup 420ms cubic-bezier(.2,.9,.3,1.15) both',
+        floatup: 'floatup 1100ms ease-out both',
+        twinkle: 'twinkle 3s steps(3) infinite',
       },
     },
   },

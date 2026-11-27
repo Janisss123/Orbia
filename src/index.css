@@ -4,9 +4,12 @@
 @import '@fontsource/pixelify-sans/700.css';
 @import '@fontsource/silkscreen/400.css';
 @import '@fontsource/silkscreen/700.css';
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/700.css';
 
 /* Pixelify Sans draws "5" like "S". In a numbers game every digit must be
-   unambiguous, so digits (and % sign) come from Silkscreen everywhere. */
+   unambiguous, so digits (and % sign) in display type come from Silkscreen. */
 @font-face {
   font-family: 'Orbia Digits';
   src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
@@ -16,7 +19,8 @@
 }
 @font-face {
   font-family: 'Orbia Digits';
-  src: url('@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2') format('woff2');
+  /* the bold cut's "4" is ambiguous — bold digits use the regular cut */
+  src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
   font-weight: 600 900;
   font-display: swap;
   unicode-range: U+0025, U+0030-0039;
@@ -30,30 +34,25 @@
   :root {
     color-scheme: light;
     --ink: #271f35;
+    --night: #1b1430;
     --paper: #f3ead8;
+    --cream: #fbf5ea;
+    --gold: #f6c445;
   }
   html {
-    background-color: #f3ead8;
+    background-color: var(--paper);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-paper font-display text-ink antialiased;
+    @apply bg-paper font-body text-ink antialiased;
+    min-height: 100dvh;
+    overflow-x: hidden;
     /* Pixelify Sans ships broken fi/fl ligatures */
     font-variant-ligatures: none;
     font-feature-settings: 'liga' 0, 'clig' 0;
-    min-height: 100dvh;
-    overflow-x: hidden;
-    /* subtle woven-paper pixel texture */
-    background-image:
-      radial-gradient(rgba(39, 31, 53, 0.06) 1px, transparent 1px),
-      radial-gradient(rgba(201, 138, 28, 0.05) 1px, transparent 1px);
-    background-size: 8px 8px, 8px 8px;
-    background-position: 0 0, 4px 4px;
-  }
-  ::selection {
-    background: #ab8ff3;
-    color: #271f35;
+    background-image: radial-gradient(rgba(39, 31, 53, 0.055) 1px, transparent 1px);
+    background-size: 6px 6px;
   }
   input,
   button,
@@ -62,53 +61,89 @@
     font-variant-ligatures: none;
     font-feature-settings: 'liga' 0, 'clig' 0;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: #ab8ff3;
+    color: #271f35;
+  }
   :focus-visible {
-    outline: 3px solid #7f5ae0;
+    outline: 3px solid #f6c445;
     outline-offset: 2px;
   }
   canvas.pixel,
-  .pixel canvas {
+  .pixel canvas,
+  img.pixel {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
   }
 }
 
 @layer components {
-  /* Notched pixel panel with a hard offset shadow. */
-  .panel {
-    @apply relative bg-cream;
-    border: 3px solid var(--ink);
-    box-shadow: 4px 4px 0 0 rgba(39, 31, 53, 0.9);
+  /* Dark "stage": the game world's frame — title screen, scene, score reveals. */
+  .stage {
+    @apply relative text-cream;
+    background-color: var(--night);
+    background-image:
+      radial-gradient(rgba(255, 229, 143, 0.55) 1px, transparent 1.5px),
+      radial-gradient(rgba(171, 143, 243, 0.45) 1px, transparent 1.5px),
+      linear-gradient(180deg, #1b1430 0%, #241a40 60%, #2a2046 100%);
+    background-size: 97px 89px, 61px 53px, 100% 100%;
+    background-position: 13px 7px, 41px 29px, 0 0;
   }
-  .panel-flat {
+  /* A framed window into the pixel world. */
+  .viewport {
+    @apply relative overflow-hidden;
+    border: 3px solid #0f0b1c;
+    box-shadow: 0 0 0 3px #4a3b74, 0 10px 0 0 rgba(15, 11, 28, 0.6);
+  }
+  .card {
     @apply relative bg-cream;
     border: 3px solid var(--ink);
+    box-shadow: 0 5px 0 0 var(--ink);
+  }
+  .card-soft {
+    @apply relative bg-cream/70;
+    border: 2px solid rgba(39, 31, 53, 0.18);
+  }
+  /* legacy alias */
+  .panel {
+    @apply card;
   }
   .label {
     @apply font-label uppercase tracking-wider text-[11px] leading-none;
   }
+  .h-display {
+    @apply font-display font-bold leading-[1.05] tracking-tight;
+  }
   .btn {
     @apply relative inline-flex select-none items-center justify-center gap-2 font-display font-semibold uppercase tracking-wide transition-transform duration-75;
     border: 3px solid var(--ink);
-    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.35), 0 4px 0 0 var(--ink);
+    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.2), inset 3px 3px 0 0 rgba(255, 255, 255, 0.4), 0 5px 0 0 var(--ink);
     touch-action: manipulation;
   }
   .btn:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.35), 0 5px 0 0 var(--ink);
+    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.2), inset 3px 3px 0 0 rgba(255, 255, 255, 0.4), 0 6px 0 0 var(--ink);
   }
   .btn:active:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: inset -3px -2px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.3), 0 0 0 0 var(--ink);
+    transform: translateY(5px);
+    box-shadow: inset -3px -2px 0 0 rgba(0, 0, 0, 0.2), inset 3px 3px 0 0 rgba(255, 255, 255, 0.3), 0 0 0 0 var(--ink);
   }
   .btn:disabled {
     @apply cursor-not-allowed opacity-60;
   }
   .btn-gold {
     @apply bg-gold text-ink;
-    background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+    background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.6) 50%, transparent 65%);
     background-size: 250% 100%;
     animation: shimmer 3.5s linear infinite;
+  }
+  .btn-hero {
+    @apply btn btn-gold h-[4.25rem] text-[1.6rem];
   }
   .btn-purple {
     @apply bg-orchid text-cream;
@@ -119,33 +154,46 @@
   .btn-ink {
     @apply bg-ink text-cream;
   }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 font-display font-semibold uppercase tracking-wide underline decoration-2 underline-offset-4 hover:text-orchid-dark;
+  }
   .icon-btn {
     @apply inline-flex h-10 w-10 items-center justify-center bg-cream text-ink transition-transform;
     border: 3px solid var(--ink);
     box-shadow: 0 3px 0 0 var(--ink);
+    touch-action: manipulation;
   }
   .icon-btn:active {
     transform: translateY(3px);
     box-shadow: none;
+  }
+  .icon-btn-dark {
+    @apply inline-flex h-10 w-10 items-center justify-center text-cream transition-colors hover:text-gold;
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid #4a3b74;
+    touch-action: manipulation;
   }
   .chip {
     @apply inline-flex items-center gap-1.5 px-2 py-1 font-label text-[10px] uppercase leading-none tracking-wider;
     border: 2px solid var(--ink);
   }
   .input-pixel {
-    @apply w-full bg-white px-3 font-display text-ink placeholder:text-ink-mute;
+    @apply w-full bg-white px-3 font-display text-ink placeholder:text-ink-mute/70;
     border: 3px solid var(--ink);
-    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.12);
+    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.1);
   }
   .input-pixel:focus {
     outline: none;
-    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.12), 0 0 0 3px #ab8ff3;
+    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.1), 0 0 0 3px #f6c445;
   }
   .dotted-rule {
-    background-image: linear-gradient(to right, var(--ink) 50%, transparent 50%);
+    background-image: linear-gradient(to right, currentColor 50%, transparent 50%);
     background-size: 6px 2px;
     background-repeat: repeat-x;
     height: 2px;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
@@ -160,4 +208,13 @@
   .btn-gold {
     animation: none;
   }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: inset -3px -4px 0 0 rgba(0,0,0,.2), inset 3px 3px 0 0 rgba(255,255,255,.4), 0 5px 0 0 #271f35, 0 0 0 0 rgba(246,196,69,0); }
+  50% { box-shadow: inset -3px -4px 0 0 rgba(0,0,0,.2), inset 3px 3px 0 0 rgba(255,255,255,.4), 0 5px 0 0 #271f35, 0 0 0 7px rgba(246,196,69,.22); }
 }

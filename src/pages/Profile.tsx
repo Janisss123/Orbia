@@ -19,7 +19,7 @@ function AccountPanel() {
 
   if (mode === 'local') {
     return (
-      <div className="panel p-5">
+      <div className="card p-5">
         <SectionTitle kicker="Accounts">Local mode</SectionTitle>
         <p className="text-ink-soft">
           This copy of ORBIA isn’t connected to the online service, so accounts, global rankings and cross-device sync are switched off. Your stats are saved on this device.
@@ -44,7 +44,7 @@ function AccountPanel() {
 
   if (!user.isGuest) {
     return (
-      <div className="panel p-5">
+      <div className="card p-5">
         <SectionTitle kicker="Account">Signed in</SectionTitle>
         {user.email && <p className="text-ink-soft">Signed in as {user.email} (only visible to you).</p>}
         <button className="btn btn-cream mt-4 h-11 px-5" disabled={busy} onClick={() => run(() => auth.signOut(), 'Signed out.')}>
@@ -65,14 +65,14 @@ function AccountPanel() {
   };
 
   return (
-    <div className="panel p-5">
+    <div className="card p-5">
       <SectionTitle kicker="Guest">{existing ? 'Sign in' : 'Save your progress'}</SectionTitle>
       <p className="text-ink-soft">
         {existing
           ? 'Signing in to another account switches to that account’s progress. Results played as this guest stay with the guest.'
           : 'You’re playing as a guest. Progress is stored in this browser and may be lost if you clear site data. Add an email to keep your streak, stats and leaderboard name — everything you’ve played so far comes with you.'}
       </p>
-      <form className="mt-4 flex flex-col gap-2 sm:flex-row" onSubmit={submit}>
+      <form className="mt-4 grid gap-2" onSubmit={submit}>
         <label className="flex-1">
           <span className="sr-only">Email</span>
           <input className="input-pixel h-12 text-lg" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -128,7 +128,7 @@ function NameEditor({ profile, onSaved }: { profile: Profile; onSaved: (p: Profi
     }
   };
   return (
-    <form onSubmit={save} className="mt-4">
+    <form onSubmit={save} className="card p-5">
       <label className="label text-ink-soft" htmlFor="display-name">
         Display name
       </label>
@@ -150,101 +150,114 @@ export default function ProfilePage() {
 
   return (
     <>
-      <Header />
-      <main className="mx-auto w-full max-w-4xl space-y-6 px-4 pt-4 sm:px-6">
-        {loading && !profile ? (
-          <Spinner label="Loading profile" />
-        ) : error || !profile || !s ? (
-          <ErrorBox message={error?.message ?? 'Could not load your profile.'} />
-        ) : (
-          <>
-            <section className="grid gap-6 md:grid-cols-[1.2fr_1fr]">
-              <div className="panel p-5">
-                <div className="flex items-center gap-4">
-                  <TargetIcon size={64} R={14} />
-                  <div className="min-w-0">
-                    <div className="label text-orchid-dark">{profile.isGuest ? 'Guest archer' : 'Archer'}</div>
-                    <h1 className="truncate font-display text-3xl font-bold">{profile.label}</h1>
-                  </div>
-                </div>
-                {!profile.isGuest && <NameEditor profile={profile} onSaved={(p) => setData(p)} />}
-                <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
-                  {[
-                    ['Streak', s.effectiveStreak, 'flame'],
-                    ['Longest', s.longestStreak, 'flame'],
-                    ['Completed', s.challengesCompleted, 'calendar'],
-                    ['Best day', s.bestScore, 'trophy'],
-                    ['Total points', s.totalPoints, 'trophy'],
-                    ['Bullseyes', s.counts.bullseye, 'arrow'],
-                    ['Avg / shot', s.averagePoints, 'arrow'],
-                    ['Hit rate %', Math.round(s.hitRate * 100), 'arrow'],
-                  ].map(([label, value]) => (
-                    <div key={label as string} className="min-w-0 border-2 border-ink bg-white/70 p-2.5">
-                      <div className="truncate font-display text-xl font-bold leading-none tabular-nums">
-                        <CountUp value={value as number} duration={700} />
-                      </div>
-                      <div className="label mt-1.5 text-ink-soft">{label}</div>
-                    </div>
-                  ))}
+      <section className="stage pb-7">
+        <Header dark />
+        <div className="mx-auto w-full max-w-4xl px-4 pt-3 sm:px-6">
+          {profile && s ? (
+            <>
+              <div className="flex items-center gap-4">
+                <TargetIcon size={60} R={14} />
+                <div className="min-w-0">
+                  <div className="label text-gold/90">{profile.isGuest ? 'Guest archer' : 'Archer'}</div>
+                  <h1 className="h-display truncate text-3xl text-cream sm:text-4xl" style={{ textShadow: '0 3px 0 #0f0b1c' }}>
+                    {profile.label}
+                  </h1>
                 </div>
               </div>
-              <AccountPanel />
-            </section>
-
-            <section className="panel p-5">
-              <SectionTitle kicker={`${formatNumber(totalShots)} arrows fired`}>Accuracy</SectionTitle>
-              {totalShots === 0 ? (
-                <p className="text-ink-soft">No shots yet. Your accuracy profile appears after your first arrow.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {RESULT_ORDER.map((k) => {
-                    const n = s.counts[k];
-                    const pct = totalShots ? (n / totalShots) * 100 : 0;
-                    return (
-                      <li key={k} className="flex items-center gap-3">
-                        <span className="w-36 shrink-0 text-sm">{RESULT_NAMES[k]}</span>
-                        <span className="relative h-5 flex-1 border-2 border-ink bg-white/60">
-                          <span className="absolute inset-y-0 left-0" style={{ width: `${pct}%`, background: RESULT_COLORS[k].base }} />
-                        </span>
-                        <span className="w-14 text-right font-display font-bold tabular-nums">{n}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
-            <section className="panel p-5">
-              <SectionTitle kicker="Last 30 days played">History</SectionTitle>
-              {profile.history.length === 0 ? (
-                <p className="text-ink-soft">
-                  Completed challenges show up here.{' '}
-                  <Link to="/play" className="font-semibold text-orchid-dark underline decoration-2 underline-offset-2">
-                    Play today’s ORBIA
-                  </Link>
+              <div className="mt-6 grid grid-cols-4 gap-2 text-center">
+                {(
+                  [
+                    ['Streak', s.effectiveStreak, 'flame'],
+                    ['Best', s.bestScore, 'trophy'],
+                    ['Played', s.challengesCompleted, 'calendar'],
+                    ['Bullseyes', s.counts.bullseye, 'target'],
+                  ] as const
+                ).map(([label, value, icon]) => (
+                  <div key={label} className="flex flex-col items-center gap-1.5 bg-white/5 px-1 py-3">
+                    <PixelIcon name={icon} size={16} className={icon === 'flame' ? 'text-coral' : 'text-gold'} />
+                    <span className="font-display text-xl font-bold leading-none text-cream tabular-nums">
+                      <CountUp value={value} duration={700} />
+                    </span>
+                    <span className="label text-[9px] text-cream/60">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <Spinner label="Loading profile" />
+          )}
+        </div>
+      </section>
+      <main className="mx-auto grid w-full max-w-4xl gap-10 px-4 pt-8 sm:px-6 md:grid-cols-[1.3fr_1fr]">
+        {error || (!loading && (!profile || !s)) ? (
+          <ErrorBox message={error?.message ?? 'Could not load your profile.'} />
+        ) : profile && s ? (
+          <>
+            <div className="grid content-start gap-10">
+              <section aria-labelledby="acc-title">
+                <h2 id="acc-title" className="h-display text-2xl">
+                  Accuracy
+                </h2>
+                <p className="mt-1 text-sm text-ink-mute">
+                  {formatNumber(totalShots)} arrows · longest streak {s.longestStreak} · {formatNumber(s.totalPoints)} points · avg {s.averagePoints}/shot · {Math.round(s.hitRate * 100)}% on target
                 </p>
-              ) : (
-                <ul className="divide-y-2 divide-dashed divide-ink/20">
-                  {profile.history.map((h) => (
-                    <li key={h.date}>
-                      <Link to={`/results/${h.date}`} className="flex items-center gap-3 py-2.5 hover:bg-white/50">
-                        <span className="w-24 shrink-0">
-                          <span className="block font-semibold">#{h.challengeNumber}</span>
-                          <span className="text-xs text-ink-soft">{formatDateShort(h.date)}</span>
-                        </span>
-                        <span className="flex-1">
-                          <ProgressPips results={h.results as ResultKey[]} size="sm" />
-                        </span>
-                        <span className="font-display text-lg font-bold tabular-nums">{formatNumber(h.score)}</span>
-                        <PixelIcon name="back" size={14} className="rotate-180 text-ink-soft" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+                {totalShots === 0 ? (
+                  <p className="mt-3 text-ink-soft">Your accuracy profile appears after your first arrow.</p>
+                ) : (
+                  <ul className="mt-4 grid gap-2">
+                    {RESULT_ORDER.map((k) => {
+                      const n = s.counts[k];
+                      const pct = totalShots ? (n / totalShots) * 100 : 0;
+                      return (
+                        <li key={k} className="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-3">
+                          <span className="text-sm">{RESULT_NAMES[k]}</span>
+                          <span className="relative h-4 bg-ink/10">
+                            <span className="absolute inset-y-0 left-0" style={{ width: `${pct}%`, background: RESULT_COLORS[k].base }} />
+                          </span>
+                          <span className="text-right font-display font-bold tabular-nums">{n}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+              <section aria-labelledby="hist-title">
+                <h2 id="hist-title" className="h-display text-2xl">
+                  History
+                </h2>
+                {profile.history.length === 0 ? (
+                  <p className="mt-2 text-ink-soft">
+                    Finished days show up here.{' '}
+                    <Link to="/play" className="font-bold text-orchid-dark underline decoration-2 underline-offset-2">
+                      Play today’s ORBIA
+                    </Link>
+                  </p>
+                ) : (
+                  <ul className="mt-2 divide-y-2 divide-dashed divide-ink/10">
+                    {profile.history.map((h) => (
+                      <li key={h.date}>
+                        <Link to={`/results/${h.date}`} className="flex items-center gap-3 py-2.5 hover:bg-white/50">
+                          <span className="w-20 shrink-0">
+                            <span className="block font-display font-semibold">#{h.challengeNumber}</span>
+                            <span className="text-xs text-ink-mute">{formatDateShort(h.date)}</span>
+                          </span>
+                          <span className="flex-1">
+                            <ProgressPips results={h.results as ResultKey[]} size="sm" />
+                          </span>
+                          <span className="font-display text-lg font-bold tabular-nums">{formatNumber(h.score)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+            <div className="grid content-start gap-6">
+              {!profile.isGuest && <NameEditor profile={profile} onSaved={(p) => setData(p)} />}
+              <AccountPanel />
+            </div>
           </>
-        )}
+        ) : null}
       </main>
       <Footer />
     </>

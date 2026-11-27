@@ -6,13 +6,15 @@ ORBIA is a daily pixel-art estimation game. Every day, players worldwide get the
 same seven numerical questions. Each answer fires an arrow from a hooded archer
 at the ORBIA target. The closer the estimate, the closer the arrow lands to the gold.
 
-| Result | Colour | Points | Rule (scoring v1) |
+| Result | Colour | Points | Rule (scoring v2, current) |
 | --- | --- | --- | --- |
 | **BULLSEYE** | Gold | 1,000 | Exactly the correct answer |
-| **EXTREMELY CLOSE** | Purple | 750 | Normalised error ≤ 5 % |
-| **CLOSE** | Red | 500 | ≤ 15 % |
-| **FAR AWAY** | Green | 250 | ≤ 40 % |
-| **COMPLETELY WRONG** | Gray | 0 | Anything further. The arrow misses the target |
+| **EXTREMELY CLOSE** | Purple | 750 | Normalised error ≤ 10 % |
+| **CLOSE** | Red | 500 | > 10 % and ≤ 30 % |
+| **FAR AWAY** | Green | 250 | > 30 % and ≤ 75 % |
+| **COMPLETELY WRONG** | Gray | 0 | > 75 %. The arrow misses the target |
+
+Challenges published before v2 keep the launch thresholds (v1: 5 / 15 / 40 %).
 
 Maximum daily score: **7,000**.
 

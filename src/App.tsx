@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Spinner } from './components/Bits';
-import { LocalModeBanner } from './components/Layout';
+import { BottomNav, LocalModeBanner } from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import Home from './pages/Home';
 
@@ -42,6 +42,7 @@ export default function App() {
         </div>
       </Suspense>
       </ErrorBoundary>
+      <BottomNav />
     </>
   );
 }

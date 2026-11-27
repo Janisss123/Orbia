@@ -211,3 +211,26 @@ describe('display names', () => {
     await expect(svc.setDisplayName({ userId: 'carol', isGuest: false }, 'robin hood')).rejects.toMatchObject({ code: 'name_taken' });
   });
 });
+
+describe('scoring version migration', () => {
+  it('stamps new challenges with the current version and uses only active questions', async () => {
+    const s = await svc.getDailyState(alice);
+    expect(s.scoringVersion).toBe('v2');
+    const ch = (await repo.getChallenge(s.date))!;
+    const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
+    for (const id of ch.questionIds) expect(byId.get(id)!.active).toBe(true);
+  });
+
+  it('keeps scoring a challenge published under v1 with v1 thresholds, even on retired questions', async () => {
+    // a challenge that was published before the switch, using launch-era (now retired) questions
+    const legacy = ['geo-001', 'geo-002', 'gen-001', 'his-001', 'sci-001', 'nat-001', 'spo-004'];
+    await repo.insertChallengeIfAbsent({ date: '2026-12-01', questionIds: legacy, scoringVersion: 'v1', publishedAt: now.toISOString() });
+    const s = await svc.getDailyState(alice);
+    expect(s.scoringVersion).toBe('v1');
+    expect(s.current!.id).toBe('geo-001');
+    // 54 countries; 59 is 9 % off: "extremely close" under v2, but only "close" under v1
+    const r = await svc.submitAnswer(alice, { date: s.date, index: 0, answer: 59 });
+    expect(r.shot.result).toBe('close');
+    expect(r.shot.points).toBe(500);
+  });
+});

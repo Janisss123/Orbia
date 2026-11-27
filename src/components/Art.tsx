@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { drawTarget } from '@/art/sprites';
 import { renderTargetBoard, type ShotLite } from '@/art/composite';
 import type { Raster } from '@/art/pixel';
+import { renderRangeWithShots } from '@/share/card';
+import type { ShotResult } from '@core/types.ts';
 
 function RasterCanvas({ make, className = '', label, deps }: { make: () => Raster; className?: string; label?: string; deps: unknown[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -55,4 +57,10 @@ export function Wordmark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' | 'xl' }) 
       </span>
     </span>
   );
+}
+
+/** The range scene with a finished day's arrows exactly where they landed. */
+export function RangeBoard({ shots, date, version, className = '', label }: { shots: ShotResult[]; date: string; version: string; className?: string; label?: string }) {
+  const key = shots.map((s) => `${s.index}${s.result}${s.error}`).join('|');
+  return <RasterCanvas make={() => renderRangeWithShots({ shots, date, scoringVersion: version })} className={className} label={label} deps={[key, date, version]} />;
 }

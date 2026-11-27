@@ -267,6 +267,15 @@ export function drawBackdrop(): Raster {
       if (d < 8) px(r, x, y, d < 6.5 ? C.sun : C.goldLight);
       else if (d < 15 && (15 - d) / 7 > bayer(x, y) + 0.35) px(r, x, y, '#fdf3d6');
     }
+  // soft god-rays fanning from the sun
+  for (let y = 0; y < 84; y++)
+    for (let x = 0; x < W; x++) {
+      const a = Math.atan2(y - sun.y, x - sun.x);
+      const d = Math.hypot(x - sun.x, y - sun.y);
+      if (d < 18 || d > 95) continue;
+      const band = Math.sin(a * 9 + 0.6);
+      if (band > 0.9 && bayer(x, y) > 0.62 + d / 260) px(r, x, y, '#fbf1da');
+    }
   // far mountains
   const ridge = (x: number, seed: number, base: number, amp: number) =>
     base -
@@ -300,6 +309,18 @@ export function drawBackdrop(): Raster {
     disc(r, tx - 1, ty - 1, tr - 1.5, C.grassDark);
     px(r, tx - 2, ty - tr + 2, C.grass);
   }
+  // range fence
+  for (let x = 0; x < W; x++) {
+    if (x > 128 && x < 222) continue; // behind the target
+    px(r, x, 106, C.woodDark);
+    px(r, x, 109, C.woodDark);
+    if (x % 2 === 0) px(r, x, 105, C.woodLight);
+  }
+  for (let x = 4; x < W; x += 13) {
+    if (x > 124 && x < 222) continue;
+    rect(r, x, 103, 2, 9, C.woodDark);
+    px(r, x, 103, C.woodLight);
+  }
   // field
   for (let y = GROUND_Y; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -324,24 +345,75 @@ export function drawBackdrop(): Raster {
       if (e < 1 - bayer(x, y) * 0.35) px(r, x, y, e < 0.55 ? C.sand : C.sandDark);
     }
 
-  // target stand (A-frame legs) — drawn before the target sprite is placed on top
-  const legTop = TARGET.y + 20;
+  // round hay bale beside the target
+  const bale = (bx: number, by: number, br: number) => {
+    disc(r, bx + 1, by + 2, br, C.grassDeep);
+    disc(r, bx, by, br, C.strawDark);
+    disc(r, bx - 0.5, by - 0.5, br - 1, C.straw);
+    for (let k = 1; k < br - 1; k += 2.2) {
+      for (let a = 0; a < Math.PI * 2; a += 0.35) {
+        if (noise(Math.round(a * 10), Math.round(k), 7) > 0.45) px(r, bx + Math.cos(a) * k, by + Math.sin(a) * k, C.strawDark);
+      }
+    }
+    px(r, bx - br / 2, by - br / 2, C.cream);
+  };
+  bale(228, 126, 9);
+  bale(214, 132, 7);
+  // square bale with spare arrows, behind the archer
+  rect(r, 70, 118, 16, 9, C.strawDark);
+  rect(r, 70, 118, 16, 2, C.straw);
+  for (let x = 71; x < 86; x += 3) px(r, x, 121 + (x % 2), C.woodDark);
+  rect(r, 70, 122, 16, 1, C.wood);
+  for (let i = 0; i < 3; i++) {
+    line(r, 73 + i * 4, 117, 75 + i * 4, 108, C.woodLight);
+    px(r, 75 + i * 4, 107, C.coral);
+    px(r, 76 + i * 4, 107, C.coralDark);
+  }
+
+  // target stand: chunky A-frame with a crossbar
+  const legTop = TARGET.y + 22;
   const legs: [number, number, number, number][] = [
-    [TARGET.x - 20, legTop, TARGET.x - 30, 146],
-    [TARGET.x + 20, legTop, TARGET.x + 30, 146],
-    [TARGET.x, legTop, TARGET.x + 2, 138],
+    [TARGET.x - 22, legTop, TARGET.x - 33, 146],
+    [TARGET.x + 20, legTop, TARGET.x + 31, 146],
+    [TARGET.x + 2, legTop, TARGET.x + 4, 139],
   ];
   for (const [x0, y0, x1, y1] of legs) {
-    line(r, x0, y0, x1, y1, C.woodDark);
+    line(r, x0 - 1, y0, x1 - 1, y1, C.ink);
+    line(r, x0, y0, x1, y1, C.woodLight);
     line(r, x0 + 1, y0, x1 + 1, y1, C.wood);
     line(r, x0 + 2, y0, x1 + 2, y1, C.woodDark);
+    line(r, x0 + 3, y0, x1 + 3, y1, C.ink);
   }
+  rect(r, TARGET.x - 30, 131, 61, 3, C.woodDark);
+  rect(r, TARGET.x - 30, 131, 61, 1, C.woodLight);
+  // the boss has thickness: a darker straw edge peeking out lower-right
+  const RR = TARGET.R * 1.1;
+  for (let y = TARGET.y - RR; y < TARGET.y + RR + 5; y++)
+    for (let x = TARGET.x - RR; x < TARGET.x + RR + 5; x++) {
+      const d = Math.hypot(x + 0.5 - TARGET.x - 3, y + 0.5 - TARGET.y - 3);
+      if (d <= RR + 1) px(r, x, y, d > RR ? C.ink : bayer(x, y) > 0.5 ? C.strawDark : C.wood);
+    }
   // shadow ellipse
   for (let y = 143; y < 151; y++)
     for (let x = TARGET.x - 40; x < TARGET.x + 42; x++) {
       const e = ((x - TARGET.x) / 40) ** 2 + ((y - 147) / 4) ** 2;
       if (e < 1 && bayer(x, y) > 0.35) px(r, x, y, C.grassDeep);
     }
+
+  // festival bunting across the sky
+  const sag = (x: number) => 5 + 10 * Math.sin(((x - 96) / (W - 96)) * Math.PI);
+  for (let x = 96; x < W; x++) px(r, x, Math.round(sag(x)), C.inkSoft);
+  const flags = [C.gold, C.purple, C.red, C.green, C.coral, C.blue];
+  let fi = 0;
+  for (let x = 100; x < W - 4; x += 9) {
+    const y0 = Math.round(sag(x + 2)) + 1;
+    const col = flags[fi++ % flags.length];
+    for (let k = 0; k < 6; k++) {
+      const w = Math.max(0, 5 - k);
+      for (let j = 0; j < w; j++) px(r, x + Math.floor((5 - w) / 2) + j, y0 + k, k === 0 ? C.ink : j === 0 ? col : col);
+    }
+    px(r, x + 2, y0 + 5, col);
+  }
   return r;
 }
 
@@ -353,7 +425,7 @@ export const ARCHER_HAND = { x: 24, y: 16 }; // bow hand (grips the bow)
 export const ARCHER_SHOULDER = { x: 13, y: 15 }; // drawing-arm shoulder
 
 /** Hooded archer facing right. The drawing arm is animated separately. */
-export function drawArcher(): Raster {
+export function drawArcher(frame: 0 | 1 = 0): Raster {
   const r = raster(ARCHER_W, ARCHER_H);
   const trousers = '#3d3550';
   // boots & legs
@@ -363,10 +435,11 @@ export function drawArcher(): Raster {
   rect(r, 12, 42, 5, 3, C.woodDark);
   px(r, 7, 42, C.wood);
   px(r, 13, 42, C.wood);
-  // cape on the back
+  // cape on the back — sways between two frames
   for (let y = 12; y < 38; y++) {
-    const w = 2 + Math.floor((y - 12) / 9);
+    const w = 2 + Math.floor((y - 12) / 9) + (frame === 1 && y > 26 ? 1 : 0);
     rect(r, 5 - w, y, w + 1, 1, y > 30 && bayer(0, y) > 0.5 ? C.purple : C.purpleDark);
+    if (y > 20) px(r, 5 - w, y, C.purpleLight);
   }
   // quiver strapped to the back
   line(r, 3, 12, 7, 27, C.woodDark);
@@ -390,6 +463,9 @@ export function drawArcher(): Raster {
   rect(r, 5, 26, 12, 2, C.woodDark); // belt
   px(r, 12, 26, C.gold);
   px(r, 12, 27, C.goldDark);
+  rect(r, 7, 28, 3, 3, C.wood); // pouch
+  px(r, 7, 28, C.woodLight);
+  for (let x = 3; x <= 19; x++) if ((x & 1) === 0) px(r, x, 34, C.gold); // hem trim
   // hood & face
   for (let y = 0; y < 14; y++)
     for (let x = 4; x < 19; x++) {
@@ -402,6 +478,8 @@ export function drawArcher(): Raster {
       px(r, x, y, col);
     }
   px(r, 15, 7, C.ink); // eye
+  px(r, 9, 2, C.purpleLight); // hood highlight
+  px(r, 8, 3, C.purpleLight);
   px(r, 14, 5, C.purpleDark); // hood brim
   px(r, 15, 5, C.purpleDark);
   px(r, 16, 5, C.purpleDark);
@@ -409,6 +487,8 @@ export function drawArcher(): Raster {
   // bow arm reaching to the grip
   rect(r, 14, 14, 8, 3, C.purple);
   rect(r, 14, 16, 8, 1, C.purpleDark);
+  rect(r, 18, 14, 4, 3, C.woodDark); // leather bracer
+  px(r, 18, 14, C.wood);
   rect(r, 22, 15, 3, 3, '#f2c9a0');
   px(r, 21, 14, C.gold);
   px(r, 21, 16, C.gold);

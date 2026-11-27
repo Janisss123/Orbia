@@ -41,9 +41,21 @@ export function Countdown({ to, className = '' }: { to: string; className?: stri
   return <span className={`tabular-nums ${className}`}>{formatCountdown(Date.parse(to) - now)}</span>;
 }
 
-/** Seven progress squares coloured by result. */
-export function ProgressPips({ results, current, total = 7, size = 'md' }: { results: ResultKey[]; current?: number; total?: number; size?: 'sm' | 'md' | 'lg' }) {
-  const dim = size === 'sm' ? 'h-3 w-3' : size === 'lg' ? 'h-7 w-7' : 'h-4 w-4';
+/** Seven progress squares coloured by result. `dark` for the night stage. */
+export function ProgressPips({
+  results,
+  current,
+  total = 7,
+  size = 'md',
+  dark = false,
+}: {
+  results: ResultKey[];
+  current?: number;
+  total?: number;
+  size?: 'sm' | 'md' | 'lg';
+  dark?: boolean;
+}) {
+  const dim = size === 'sm' ? 'h-3 w-3' : size === 'lg' ? 'h-7 w-7' : 'h-[18px] w-[18px]';
   return (
     <div className="flex items-center gap-1" role="list" aria-label="Shot results">
       {Array.from({ length: total }, (_, i) => {
@@ -54,8 +66,14 @@ export function ProgressPips({ results, current, total = 7, size = 'md' }: { res
             key={i}
             role="listitem"
             aria-label={r ? `Question ${i + 1}: ${RESULT_NAMES[r]}` : `Question ${i + 1}: not answered`}
-            className={`${dim} border-2 border-ink ${isCurrent ? 'animate-blink bg-cream' : ''}`}
-            style={r ? { background: RESULT_COLORS[r].base, boxShadow: `inset 2px 2px 0 ${RESULT_COLORS[r].light}` } : isCurrent ? undefined : { background: 'rgba(39,31,53,0.08)' }}
+            className={`${dim} border-2 ${dark ? 'border-[#0f0b1c]' : 'border-ink'} ${isCurrent ? 'animate-blink' : ''} ${r ? 'animate-pop' : ''}`}
+            style={
+              r
+                ? { background: RESULT_COLORS[r].base, boxShadow: `inset 2px 2px 0 ${RESULT_COLORS[r].light}` }
+                : isCurrent
+                  ? { background: dark ? '#fbf5ea' : '#fbf5ea', boxShadow: dark ? '0 0 0 2px #f6c445' : undefined }
+                  : { background: dark ? 'rgba(255,255,255,0.1)' : 'rgba(39,31,53,0.08)' }
+            }
           />
         );
       })}
@@ -75,17 +93,20 @@ export function ResultChip({ result, className = '' }: { result: ResultKey; clas
 /** Big animated category banner shown over the scene after impact. */
 export function ResultBanner({ result, points }: { result: ResultKey; points: number }) {
   const c = RESULT_COLORS[result];
-  const dark = result === 'bullseye' ? '#271f35' : '#fbf5ea';
+  const fg = result === 'bullseye' ? '#271f35' : '#fbf5ea';
   return (
-    <div className="pointer-events-none flex flex-col items-center gap-1 animate-pop">
+    <div className="pointer-events-none flex flex-col items-center gap-1.5 animate-pop">
       <div
-        className="px-3 py-1 font-display text-2xl font-bold leading-none tracking-wide sm:text-4xl"
-        style={{ background: c.base, color: dark, border: '3px solid #271f35', boxShadow: `inset 3px 3px 0 ${c.light}, inset -3px -3px 0 ${c.dark}, 4px 4px 0 #271f35` }}
+        className="h-display px-3.5 py-1.5 text-[1.65rem] tracking-wide sm:text-4xl"
+        style={{ background: c.base, color: fg, border: '3px solid #0f0b1c', boxShadow: `inset 3px 3px 0 ${c.light}, inset -3px -3px 0 ${c.dark}, 0 5px 0 #0f0b1c` }}
       >
         {RESULT_LABELS[result]}
       </div>
-      <div className="font-display text-xl font-bold text-cream sm:text-2xl" style={{ textShadow: '2px 0 #271f35,-2px 0 #271f35,0 2px #271f35,0 -2px #271f35,2px 2px #271f35' }}>
-        +{formatNumber(points)}
+      <div
+        className="h-display text-2xl text-cream sm:text-3xl"
+        style={{ textShadow: '2px 0 #0f0b1c,-2px 0 #0f0b1c,0 2px #0f0b1c,0 -2px #0f0b1c,3px 3px #0f0b1c', color: points ? '#ffe58f' : '#fbf5ea' }}
+      >
+        +<CountUp value={points} duration={500} />
       </div>
     </div>
   );

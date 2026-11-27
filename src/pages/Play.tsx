@@ -5,10 +5,10 @@ import { useSession } from '@/auth/SessionProvider';
 import { ApiError } from '@/api/types';
 import { parseAnswerInput } from '@core/scoring.ts';
 import type { DailyState, ShotResult, SubmitResponse } from '@core/types.ts';
-import { CountUp, ErrorBox, ProgressPips, ResultBanner, ResultChip, Spinner } from '@/components/Bits';
+import { CountUp, ErrorBox, ProgressPips, ResultBanner, Spinner } from '@/components/Bits';
 import { Modal, HowToPlayContent, SoundToggle } from '@/components/Layout';
 import { PixelIcon } from '@/components/PixelIcon';
-import { RESULT_COLORS, type ResultKey } from '@/art/palette';
+import { RESULT_COLORS, RESULT_NAMES, type ResultKey } from '@/art/palette';
 import { CATEGORY_LABELS, formatAnswer, formatDifference, formatNumber } from '@/lib/format';
 import { usePref, useReducedMotion } from '@/lib/prefs';
 import { sfx, unlockAudio } from '@/audio/sfx';
@@ -209,98 +209,96 @@ function PlayRound({ onRestart }: { onRestart: () => void }) {
   const questionNumber = phase === 'revealed' && lastShot ? lastShot.index + 1 : (q?.index ?? 0) + 1;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-3 pb-8 pt-3 sm:px-6">
-      {/* Top bar */}
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <Link to="/" className="icon-btn" aria-label="Back to home">
-          <PixelIcon name="back" />
-        </Link>
-        <div className="flex min-w-0 flex-col items-center gap-1">
-          <ProgressPips results={results} current={phase === 'aiming' || phase === 'firing' ? q?.index : undefined} />
-          <div className="label text-ink-soft">
-            {state ? `Daily #${state.challengeNumber}` : 'ORBIA'} · <CountUp value={state?.totalScore ?? 0} duration={600} className="text-ink" /> pts
+    <div className="flex min-h-dvh flex-col">
+      {/* ── Stage: compact header + the range ── */}
+      <div className="stage">
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2 px-3 pb-2.5 pt-3 sm:px-6">
+          <Link to="/" className="icon-btn-dark" aria-label="Leave to home">
+            <PixelIcon name="back" />
+          </Link>
+          <div className="flex min-w-0 flex-col items-center gap-1.5">
+            <ProgressPips results={results} current={phase === 'aiming' || phase === 'firing' ? q?.index : undefined} dark />
+            <div className="label text-cream/60">{state ? `Daily #${state.challengeNumber}` : 'ORBIA'}</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <ScoreBadge score={state?.totalScore ?? 0} gain={phase === 'revealed' ? lastShot?.points ?? null : null} />
           </div>
         </div>
-        <div className="flex gap-1.5">
+        <div className="mx-auto w-full max-w-3xl sm:px-6">
+          <div ref={sceneRef} className="viewport scroll-mt-2 border-x-0 sm:border-x-[3px]">
+            <div
+              className="relative w-full select-none bg-sky"
+              style={{ aspectRatio: '3 / 2' }}
+              onPointerDown={() => phase === 'firing' && gameRef.current?.skip()}
+            >
+              <div ref={hostRef} className="pixel absolute inset-0" data-testid="game-host" />
+              {!gameReady && (
+                <div className="stage absolute inset-0 flex items-center justify-center">
+                  <Spinner label="Stringing the bow" />
+                </div>
+              )}
+              {banner && (
+                <div className="absolute inset-x-0 top-[6%] flex justify-center" aria-live="assertive">
+                  <ResultBanner result={banner.result} points={banner.points} />
+                </div>
+              )}
+              {phase === 'firing' && !fast && <div className="label absolute bottom-2 right-2 bg-night/70 px-1.5 py-1 text-cream/80">tap to skip</div>}
+            </div>
+          </div>
+        </div>
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-end gap-1.5 px-3 py-2 sm:px-6">
           <button
             type="button"
-            className={`icon-btn ${fastPref ? 'bg-gold' : ''}`}
+            className={`flex h-8 items-center gap-1.5 px-2 font-label text-[10px] uppercase tracking-wider ${fastPref ? 'bg-gold text-ink' : 'text-cream/70 hover:text-cream'}`}
             aria-pressed={fastPref}
-            aria-label={fastPref ? 'Fast arrows on' : 'Fast arrows off'}
-            title="Fast arrows (skip long animations)"
+            title="Fast arrows (shorter animations)"
             onClick={() => setFastPref(!fastPref)}
           >
-            <PixelIcon name="bolt" />
+            <PixelIcon name="bolt" size={14} /> Fast {fastPref ? 'on' : 'off'}
           </button>
-          <SoundToggle />
-          <button type="button" className="icon-btn hidden sm:inline-flex" aria-label="How to play" onClick={() => setHelp(true)}>
-            <PixelIcon name="help" />
+          <button type="button" className="flex h-8 items-center gap-1.5 px-2 font-label text-[10px] uppercase tracking-wider text-cream/70 hover:text-cream" onClick={() => setHelp(true)}>
+            <PixelIcon name="help" size={14} /> Rules
           </button>
-        </div>
-      </div>
-
-      {/* Scene */}
-      <div ref={sceneRef} className="panel scroll-mt-3 p-0">
-        <div
-          className="relative w-full select-none bg-sky"
-          style={{ aspectRatio: '3 / 2' }}
-          onPointerDown={() => phase === 'firing' && gameRef.current?.skip()}
-        >
-          <div ref={hostRef} className="pixel absolute inset-0" data-testid="game-host" />
-          {!gameReady && (
-            <div className="absolute inset-0 flex items-center justify-center bg-sky">
-              <Spinner label="Stringing the bow" />
-            </div>
-          )}
-          {banner && (
-            <div className="absolute inset-x-0 top-[8%] flex justify-center" aria-live="assertive">
-              <ResultBanner result={banner.result} points={banner.points} />
-            </div>
-          )}
-          {phase === 'firing' && !fast && <div className="label absolute bottom-2 right-2 bg-cream/80 px-1.5 py-1 text-ink-soft">tap to skip</div>}
+          <SoundToggle dark />
         </div>
       </div>
 
       {state?.inGrace && (
-        <p className="mt-3 border-2 border-ink bg-gold-light px-3 py-2 text-sm">
-          A new day has started (UTC). You can still finish this run until 01:00 UTC.
-        </p>
+        <p className="mx-auto mt-3 w-full max-w-3xl bg-gold-light px-4 py-2 text-sm">A new day has started (UTC). You can still finish this run until 01:00 UTC.</p>
       )}
 
-      {/* Question / result card */}
-      <div className="mt-4">
+      {/* ── Question / reveal ── */}
+      <div className="mx-auto w-full max-w-3xl flex-1 px-3 pb-8 pt-4 sm:px-6">
         {!state ? (
-          <div className="panel p-6">
-            <Spinner label="Loading today’s questions" />
-          </div>
+          <Spinner label="Loading today’s questions" />
         ) : phase === 'revealed' && lastShot ? (
-          <RevealCard shot={lastShot} complete={state.complete} onNext={next} nextRef={nextRef} />
+          <RevealCard key={lastShot.index} shot={lastShot} complete={state.complete} onNext={next} nextRef={nextRef} />
         ) : q ? (
-          <form className="panel p-4 sm:p-6" onSubmit={fire} noValidate>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="label text-ink-soft">
-                Question {questionNumber} / {state.totalQuestions}
+          <form key={q.index} className="animate-slideup" onSubmit={fire} noValidate>
+            <div className="flex items-center justify-between gap-2">
+              <span className="label text-ink-mute">
+                Question {questionNumber} of {state.totalQuestions}
               </span>
-              <span className="chip bg-sky text-ink">{CATEGORY_LABELS[q.category] ?? q.category}</span>
+              <span className="chip border-ink/30 text-ink-soft">{CATEGORY_LABELS[q.category] ?? q.category}</span>
             </div>
-            <h1 className="mt-3 font-display text-2xl font-semibold leading-snug sm:text-[1.75rem]" id="question-text">
+            <h1 className="mt-3 font-body text-[1.45rem] font-bold leading-snug text-ink sm:text-[1.75rem]" id="question-text">
               {q.text}
             </h1>
             <div className="mt-5 flex items-stretch gap-2">
               <button
                 type="button"
-                className="btn btn-cream h-14 w-12 shrink-0 px-0 text-xl"
+                className="btn btn-cream h-16 w-12 shrink-0 px-0 text-2xl"
                 aria-label="Toggle negative number"
                 disabled={phase !== 'aiming'}
                 onClick={() => setInput((v) => (v.trim().startsWith('-') ? v.trim().slice(1) : `-${v.trim()}`))}
               >
                 ±
               </button>
-              <label className="relative flex-1">
+              <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Your estimate{q.unit ? ` in ${q.unit}` : ''}</span>
                 <input
                   ref={inputRef}
-                  className="input-pixel h-14 pr-24 text-2xl tabular-nums"
+                  className="input-pixel h-16 pr-24 text-[1.75rem] tabular-nums"
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
@@ -308,7 +306,7 @@ function PlayRound({ onRestart }: { onRestart: () => void }) {
                   spellCheck={false}
                   enterKeyHint="go"
                   maxLength={24}
-                  placeholder={q.unit === 'year' ? 'Year' : 'Your estimate'}
+                  placeholder={q.unit === 'year' ? 'Year' : 'Estimate'}
                   aria-describedby="question-text answer-help"
                   aria-invalid={inputError ? true : undefined}
                   disabled={phase !== 'aiming'}
@@ -320,33 +318,31 @@ function PlayRound({ onRestart }: { onRestart: () => void }) {
                   data-testid="answer-input"
                 />
                 {q.unit && q.unit !== 'number' && q.unit !== 'year' && (
-                  <span className="pointer-events-none absolute right-3 top-1/2 max-w-[5.5rem] -translate-y-1/2 truncate text-lg text-ink-soft">{q.unit}</span>
+                  <span className="pointer-events-none absolute right-3 top-1/2 max-w-[6rem] -translate-y-1/2 truncate font-body text-base font-bold text-ink-mute">{q.unit}</span>
                 )}
               </label>
             </div>
-            <div id="answer-help" className="mt-2 min-h-[1.5rem] text-sm" aria-live="polite">
+            <div id="answer-help" className="mt-2 min-h-[1.4rem] text-sm" aria-live="polite">
               {inputError ? (
-                <span className="font-semibold text-cherry-dark">{inputError}</span>
+                <span className="font-bold text-cherry-dark">{inputError}</span>
               ) : preview !== null && input.trim() ? (
                 <span className="text-ink-soft">
-                  Firing at <strong className="text-ink">{formatAnswer(preview, q.unit, q.decimals)}</strong>
+                  Firing at <strong className="font-display text-ink">{formatAnswer(preview, q.unit, q.decimals)}</strong>
                 </span>
-              ) : (
-                <span className="text-ink-mute">One arrow, no do-overs. Press Enter to fire.</span>
-              )}
+              ) : null}
             </div>
             {submitError && (
-              <div className="mt-2 border-2 border-ink bg-cherry-light/40 px-3 py-2 text-sm" role="alert">
+              <div className="mt-2 flex flex-wrap items-center gap-3 bg-cherry-light/30 px-3 py-2 text-sm" role="alert">
                 {submitError.message}
                 {submitError.code === 'challenge_closed' && (
-                  <button type="button" className="btn btn-gold ml-3 h-9 px-3 text-sm" onClick={onRestart}>
+                  <button type="button" className="btn btn-gold h-9 px-3 text-sm" onClick={onRestart}>
                     Load new ORBIA
                   </button>
                 )}
               </div>
             )}
-            <button type="submit" className="btn btn-gold mt-3 h-14 w-full text-xl" disabled={phase !== 'aiming' || !input.trim() || !canFire} data-testid="fire">
-              <PixelIcon name="arrow" size={20} />
+            <button type="submit" className="btn-hero mt-3 w-full" disabled={phase !== 'aiming' || !input.trim() || !canFire} data-testid="fire">
+              <PixelIcon name="arrow" size={24} />
               {phase === 'firing' ? 'Firing…' : canFire ? 'Fire' : 'Preparing the range…'}
             </button>
           </form>
@@ -356,6 +352,23 @@ function PlayRound({ onRestart }: { onRestart: () => void }) {
       <Modal open={help} onClose={() => setHelp(false)} title="How to play">
         <HowToPlayContent />
       </Modal>
+    </div>
+  );
+}
+
+/** Running score with a floating "+points" after each shot. */
+function ScoreBadge({ score, gain }: { score: number; gain: number | null }) {
+  return (
+    <div className="relative flex min-w-[4.5rem] flex-col items-end">
+      <span className="font-display text-xl font-bold leading-none text-gold tabular-nums">
+        <CountUp value={score} duration={700} />
+      </span>
+      <span className="label mt-1 text-cream/60">/ 7,000</span>
+      {gain !== null && gain > 0 && (
+        <span key={score} className="pointer-events-none absolute -bottom-5 right-0 animate-floatup font-display text-sm font-bold text-gold-light">
+          +{formatNumber(gain)}
+        </span>
+      )}
     </div>
   );
 }
@@ -372,40 +385,40 @@ function RevealCard({
   nextRef: React.RefObject<HTMLButtonElement>;
 }) {
   const c = RESULT_COLORS[shot.result];
+  const fg = shot.result === 'bullseye' ? '#271f35' : '#fbf5ea';
   const pct = shot.correctAnswer !== 0 && shot.result !== 'bullseye' ? Math.abs(shot.difference / shot.correctAnswer) * 100 : null;
   return (
-    <div className="panel overflow-hidden p-0 animate-rise" data-testid="reveal">
-      <div className="flex items-center justify-between gap-3 border-b-[3px] border-ink px-4 py-3" style={{ background: c.base }}>
-        <ResultChip result={shot.result} className="bg-cream text-ink" />
-        <span className="font-display text-2xl font-bold" style={{ color: shot.result === 'bullseye' ? '#271f35' : '#fbf5ea' }}>
-          +{formatNumber(shot.points)}
+    <div className="card overflow-hidden animate-slideup" data-testid="reveal">
+      <div className="flex items-center justify-between gap-3 px-4 py-3" style={{ background: c.base, color: fg, boxShadow: `inset 0 3px 0 ${c.light}, inset 0 -3px 0 ${c.dark}` }}>
+        <span className="h-display text-2xl">{RESULT_NAMES[shot.result]}</span>
+        <span className="h-display text-2xl tabular-nums">
+          +<CountUp value={shot.points} duration={600} />
         </span>
       </div>
-      <div className="p-4 sm:p-6">
-        <p className="text-ink-soft">{shot.text}</p>
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <div className="border-2 border-ink bg-white/70 p-3">
-            <dt className="label text-ink-soft">Your answer</dt>
-            <dd className="mt-1 break-words font-display text-lg font-bold tabular-nums sm:text-xl">{formatAnswer(shot.playerAnswer, shot.unit, shot.decimals)}</dd>
-          </div>
-          <div className="border-2 border-ink p-3" style={{ background: '#ffe58f' }}>
-            <dt className="label text-ink-soft">Correct answer</dt>
-            <dd className="mt-1 break-words font-display text-lg font-bold tabular-nums sm:text-xl">{formatAnswer(shot.correctAnswer, shot.unit, shot.decimals)}</dd>
-          </div>
-          <div className="col-span-2 border-2 border-ink bg-white/70 p-3 sm:col-span-1">
-            <dt className="label text-ink-soft">Difference</dt>
-            <dd className="mt-1 font-display text-xl font-bold tabular-nums">
-              {formatDifference(shot.difference, shot.unit, shot.decimals)}
-              {pct !== null && pct < 1000 && <span className="ml-1 text-sm font-medium text-ink-soft">({pct < 10 ? pct.toFixed(1) : Math.round(pct)}%)</span>}
-            </dd>
-          </div>
-        </dl>
-        <p className="mt-3 text-xs text-ink-mute">
-          Source: {shot.source}
-          {shot.reference ? ` · as of ${shot.reference}` : ''}
+      <div className="p-4 sm:p-5">
+        <div className="label text-ink-mute">Correct answer</div>
+        <div className="h-display mt-1.5 break-words text-[2rem] leading-none text-ink sm:text-4xl">{formatAnswer(shot.correctAnswer, shot.unit, shot.decimals)}</div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-ink-soft">
+          <span>
+            You: <strong className="font-display text-ink">{formatAnswer(shot.playerAnswer, shot.unit, shot.decimals)}</strong>
+          </span>
+          <span>
+            {shot.difference === 0 ? (
+              <strong className="text-ink">Exact!</strong>
+            ) : (
+              <>
+                Off by <strong className="font-display text-ink">{formatDifference(shot.difference, shot.unit, shot.decimals).replace(/^[+−]/, '')}</strong>
+                {pct !== null && pct < 1000 && <span className="ml-1">({pct < 10 ? pct.toFixed(1) : Math.round(pct)}%)</span>}
+              </>
+            )}
+          </span>
+        </div>
+        <p className="mt-3 line-clamp-2 text-xs text-ink-mute">
+          {shot.text} · Source: {shot.source}
+          {shot.reference ? ` (${shot.reference})` : ''}
         </p>
-        <button ref={nextRef} type="button" className="btn btn-purple mt-4 h-14 w-full text-xl" onClick={onNext} data-testid="next">
-          {complete ? 'See results' : 'Next question'} <span aria-hidden="true">→</span>
+        <button ref={nextRef} type="button" className={`btn mt-4 h-14 w-full text-xl ${complete ? 'btn-gold' : 'btn-purple'}`} onClick={onNext} data-testid="next">
+          {complete ? 'See your results' : 'Next question'} <span aria-hidden="true">→</span>
         </button>
       </div>
     </div>

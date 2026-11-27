@@ -8,6 +8,8 @@ import {
   ARROW_HEAD,
   ARROW_W,
   BOW_GRIP,
+  BOW_H,
+  BOW_W,
   BOW_POS,
   GROUND_Y,
   SCENE_H,
@@ -53,6 +55,10 @@ class RangeScene extends Phaser.Scene {
   version = CURRENT_SCORING_VERSION;
   private stringGfx!: Phaser.GameObjects.Graphics;
   private nocked!: Phaser.GameObjects.Image;
+  private bow!: Phaser.GameObjects.Image;
+  private vignette!: Phaser.GameObjects.Rectangle;
+  /** Current playback speed (1 normally, >1 while skipping). */
+  private speed = 1;
   private targetBox!: Phaser.GameObjects.Container;
   private tremble = 0;
   private readyResolve!: () => void;
@@ -70,7 +76,8 @@ class RangeScene extends Phaser.Scene {
     add('target', drawTarget(TARGET.R).canvas);
     add('bow', drawBow().canvas);
     add('arrow', drawArrow().canvas);
-    add('archer', drawArcher().canvas);
+    add('archer0', drawArcher(0).canvas);
+    add('archer1', drawArcher(1).canvas);
     add('cloud0', drawCloud(42, 15, 1).canvas);
     add('cloud1', drawCloud(30, 11, 4).canvas);
     add('cloud2', drawCloud(54, 17, 9).canvas);
@@ -130,9 +137,31 @@ class RangeScene extends Phaser.Scene {
     this.targetBox = this.add.container(TARGET.x, TARGET.y);
     this.targetBox.add(this.add.image(0, 0, 'target'));
 
-    this.add.image(ARCHER_POS.x, ARCHER_POS.y, 'archer').setOrigin(0, 0);
-    this.add.image(BOW_POS.x, BOW_POS.y, 'bow').setOrigin(0, 0);
+    // the archer's cape sways in the breeze
+    const archer = this.add.image(ARCHER_POS.x, ARCHER_POS.y, 'archer0').setOrigin(0, 0);
+    if (!this.reduced) {
+      let f = 0;
+      this.time.addEvent({ delay: 520, loop: true, callback: () => archer.setTexture(`archer${(f = 1 - f)}`) });
+    }
+    // bow pivots on its grip side so the limbs can flex under tension
+    this.bow = this.add.image(BOW_POS.x + BOW_W, BOW_POS.y + BOW_H / 2, 'bow').setOrigin(1, 0.5);
     this.stringGfx = this.add.graphics();
+
+    // drifting petals for atmosphere
+    if (!this.reduced) {
+      const petals = this.add.particles(0, 0, 'p-white', {
+        x: { min: -10, max: 0 },
+        y: { min: 10, max: 100 },
+        speedX: { min: 10, max: 22 },
+        speedY: { min: -2, max: 5 },
+        lifespan: 16000,
+        frequency: 1400,
+        alpha: { start: 0.75, end: 0.2 },
+        scale: { min: 0.5, max: 1 },
+      });
+      petals.setDepth(5);
+    }
+    this.vignette = this.add.rectangle(0, 0, SCENE_W, SCENE_H, hex('#0f0b1c'), 1).setOrigin(0, 0).setAlpha(0).setDepth(6);
     this.nocked = this.add.image(0, 0, 'arrow').setOrigin(1, 0.5);
     this.placeNocked();
 
@@ -144,10 +173,16 @@ class RangeScene extends Phaser.Scene {
     const g = this.stringGfx;
     g.clear();
     const nx = Math.round(STRING_REST_X - this.draw * DRAW_PULL + this.tremble);
-    // bowstring
-    g.lineStyle(1, hex(C.cream), 1);
-    g.lineBetween(TOP_TIP.x, TOP_TIP.y, nx, NOCK_Y);
-    g.lineBetween(nx, NOCK_Y, BOTTOM_TIP.x, BOTTOM_TIP.y);
+    // limbs flex as the string is drawn; tips move inward with them
+    const flex = 1 - 0.14 * Math.max(0, this.draw);
+    this.bow.setScale(flex, 1 - 0.03 * Math.max(0, this.draw));
+    const right = BOW_POS.x + BOW_W;
+    const tipX = (x: number) => right - (right - x) * flex;
+    const sq = 0.03 * Math.max(0, this.draw) * (BOW_H / 2);
+    // bowstring glows with tension
+    g.lineStyle(1, hex(this.draw > 0.6 ? C.white : C.cream), 1);
+    g.lineBetween(tipX(TOP_TIP.x), TOP_TIP.y + sq, nx, NOCK_Y);
+    g.lineBetween(nx, NOCK_Y, tipX(BOTTOM_TIP.x), BOTTOM_TIP.y - sq);
     // drawing arm: sleeve from the shoulder to the string hand
     const sx = ARCHER_POS.x + ARCHER_SHOULDER.x;
     const sy = ARCHER_POS.y + ARCHER_SHOULDER.y;
@@ -179,9 +214,9 @@ class RangeScene extends Phaser.Scene {
   }
 
   /** Place an embedded arrow without animation (restoring saved progress). */
-  embed(shot: ShotSpec, angle?: number) {
+  embed(shot: ShotSpec, angle?: number): Phaser.GameObjects.Image | null {
     const L = landingFor(shot, this.date, this.version);
-    if (!L.hit) return;
+    if (!L.hit) return null;
     const lx = L.ux * TARGET.R;
     const ly = L.uy * TARGET.R;
     const hole = this.add.rectangle(Math.round(lx), Math.round(ly), 2, 2, hex(C.ink)).setOrigin(0.5);
@@ -190,9 +225,42 @@ class RangeScene extends Phaser.Scene {
     this.targetBox.add(hole);
     a.setRotation(angle ?? arrivalAngle(L.ux * TARGET.R + TARGET.x, L.uy * TARGET.R + TARGET.y));
     this.targetBox.add(a);
+    return a;
+  }
+
+  /** The thwack: a quivering shaft after it buries itself. */
+  private wobble(img: Phaser.GameObjects.Image) {
+    if (this.reduced) return;
+    const base = img.rotation;
+    const s = { t: 0 };
+    this.tweens.add({
+      targets: s,
+      t: 1,
+      duration: 520,
+      onUpdate: () => img.setRotation(base + 0.2 * Math.sin(s.t * 34) * (1 - s.t) ** 2),
+      onComplete: () => img.setRotation(base),
+    });
+  }
+
+  /** A few frames of near-freeze on impact so the hit lands with weight. */
+  private hitStop(ms: number) {
+    if (this.reduced) return;
+    this.tweens.timeScale = 0.04;
+    this.time.timeScale = 0.04;
+    window.setTimeout(() => {
+      this.tweens.timeScale = this.speed;
+      this.time.timeScale = this.speed;
+    }, ms);
+  }
+
+  private shake(result: ResultCategory) {
+    if (this.reduced) return;
+    const amt: Record<ResultCategory, number> = { bullseye: 0.014, extremely_close: 0.007, close: 0.005, far_away: 0.004, completely_wrong: 0.003 };
+    this.cameras.main.shake(result === 'bullseye' ? 300 : 140, amt[result]);
   }
 
   setSpeed(scale: number) {
+    this.speed = scale;
     this.tweens.timeScale = scale;
     this.time.timeScale = scale;
   }
@@ -219,24 +287,39 @@ class RangeScene extends Phaser.Scene {
     const tx = TARGET.x + L.ux * TARGET.R;
     const ty = TARGET.y + L.uy * TARGET.R;
 
-    // 5. anticipation
+    // 5. anticipation: the world dims, the string trembles
     if (!fast) {
+      this.tweens.add({ targets: this.vignette, alpha: reduced ? 0 : 0.22, duration: 220 });
       const shake = this.time.addEvent({ delay: 45, loop: true, callback: () => (this.tremble = Math.random() < 0.5 ? -0.5 : 0.5) });
-      await this.wait(reduced ? 120 : 280);
+      await this.wait(reduced ? 120 : 300);
       shake.remove();
       this.tremble = 0;
     }
+    this.tweens.add({ targets: this.vignette, alpha: 0, duration: 90 });
 
     // 6. release
     sfx.release();
     const startX = this.nocked.x;
     const startY = this.nocked.y;
     this.nocked.setVisible(false);
-    this.tweens.add({ targets: this, draw: 0, duration: 140, ease: 'Back.easeOut' });
+    // the string snaps forward and vibrates
+    this.tweens.add({ targets: this, draw: 0, duration: 420, ease: 'Elastic.easeOut', easeParams: [1.2, 0.25] });
+    this.tweens.add({ targets: this.bow, x: this.bow.x - 2, duration: 50, yoyo: true, ease: 'Quad.easeOut' });
+    if (!reduced) {
+      const puff = this.add.particles(startX - ARROW_W, startY, 'p-white', {
+        speed: { min: 8, max: 30 },
+        angle: { min: 120, max: 240 },
+        lifespan: 260,
+        alpha: { start: 0.9, end: 0 },
+        emitting: false,
+      });
+      puff.explode(6);
+      this.time.delayedCall(500, () => puff.destroy());
+    }
 
     // 7–8. flight along an arc, rotating with the trajectory
     const path = flightPath(tx, ty);
-    const flightMs = fast ? 230 : Math.round(Math.min(720, 380 + path.dist * 1.6));
+    const flightMs = fast ? 220 : Math.round(Math.min(640, 340 + path.dist * 1.4));
     sfx.whoosh(flightMs);
     const arrow = this.add.image(startX, startY, 'arrow').setOrigin(1, 0.5);
     const trail = this.add.graphics();
@@ -246,18 +329,20 @@ class RangeScene extends Phaser.Scene {
       targets: prog,
       t: 1,
       duration: flightMs,
-      ease: 'Sine.easeIn',
+      // leaves the bow fast, carries its speed to the target
+      ease: (t: number) => 1 - (1 - t) ** 1.4,
       onUpdate: () => {
         const p = path.point(prog.t);
         const d = path.derivative(prog.t);
         arrow.setPosition(p.x, p.y).setRotation(Math.atan2(d.y, d.x));
-        trailPts.push({ x: p.x, y: p.y });
-        if (trailPts.length > 6) trailPts.shift();
+        const tail = { x: p.x - ARROW_W * Math.cos(arrow.rotation), y: p.y - ARROW_W * Math.sin(arrow.rotation) };
+        trailPts.push(tail);
+        if (trailPts.length > 9) trailPts.shift();
         trail.clear();
-        trailPts.forEach((q, i) => {
-          trail.fillStyle(hex(C.white), (i + 1) / (trailPts.length + 2) * 0.7);
-          trail.fillRect(Math.round(q.x - ARROW_W * Math.cos(arrow.rotation)), Math.round(q.y - ARROW_W * Math.sin(arrow.rotation)), 1, 1);
-        });
+        for (let i = 1; i < trailPts.length; i++) {
+          trail.lineStyle(1, hex(C.white), (i / trailPts.length) * 0.65);
+          trail.lineBetween(trailPts[i - 1].x, trailPts[i - 1].y, trailPts[i].x, trailPts[i].y);
+        }
       },
     });
     trail.destroy();
@@ -266,18 +351,22 @@ class RangeScene extends Phaser.Scene {
     // 9–10. impact
     opts.onImpact?.();
     sfx.impact(shot.result);
+    this.hitStop(shot.result === 'bullseye' ? 110 : 60);
+    this.shake(shot.result);
     if (L.hit) {
       arrow.destroy();
-      this.embed(shot, finalAngle);
+      const stuck = this.embed(shot, finalAngle);
+      if (stuck) this.wobble(stuck);
       this.burst(tx, ty, shot.result);
-      this.tweens.add({ targets: this.targetBox, x: TARGET.x + 1, duration: 40, yoyo: true, repeat: 1 });
+      this.tweens.add({ targets: this.targetBox, x: TARGET.x + 2, duration: 35, yoyo: true, repeat: 1 });
       if (shot.result === 'bullseye') await this.bullseyeFx(tx, ty);
-      else await this.wait(fast ? 120 : 380);
+      else await this.wait(fast ? 140 : 420);
     } else {
       const onGround = ty >= GROUND_Y + 2;
       if (onGround) {
         arrow.setOrigin(ARROW_ENTRY_ORIGIN, 0.5).setPosition(tx, ty);
         arrow.setCrop(0, 0, ARROW_W - ARROW_HEAD, ARROW_H);
+        this.wobble(arrow);
         this.dust(tx, ty);
         this.tweens.add({ targets: arrow, alpha: 0, delay: 1700, duration: 500, onComplete: () => arrow.destroy() });
       } else {
@@ -309,7 +398,22 @@ class RangeScene extends Phaser.Scene {
       emitting: false,
     });
     em.explode(n);
-    this.time.delayedCall(1200, () => em.destroy());
+    // straw chips knocked out of the boss
+    const chips = this.add.particles(x, y, 'p-dust', {
+      speed: { min: 20, max: 60 },
+      angle: { min: 160, max: 300 },
+      gravityY: 220,
+      lifespan: { min: 300, max: 600 },
+      emitting: false,
+    });
+    chips.explode(this.reduced ? 2 : 7);
+    // a one-frame white spark at the point of entry
+    const spark = this.add.image(x, y, 'sparkle').setScale(1.6);
+    this.tweens.add({ targets: spark, scale: 0, angle: 90, duration: 180, onComplete: () => spark.destroy() });
+    this.time.delayedCall(1200, () => {
+      em.destroy();
+      chips.destroy();
+    });
     // colour ring pulse
     const ring = this.add.graphics();
     const col = hex(RESULT_COLORS[result].light);
@@ -333,8 +437,29 @@ class RangeScene extends Phaser.Scene {
     const glow = this.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.9).setScale(0.4);
     this.tweens.add({ targets: glow, scale: 1.5, alpha: 0, duration: 1100, ease: 'Quad.easeOut', onComplete: () => glow.destroy() });
     if (!this.reduced) {
-      this.cameras.main.shake(260, 0.012);
-      this.cameras.main.flash(140, 255, 236, 170);
+      this.cameras.main.flash(160, 255, 236, 170);
+      // sunburst rays behind the gold
+      const rays = this.add.graphics({ x, y }).setBlendMode(Phaser.BlendModes.ADD);
+      rays.fillStyle(hex(C.goldLight), 0.55);
+      for (let i = 0; i < 12; i++) {
+        const a0 = (i / 12) * Math.PI * 2;
+        rays.fillTriangle(0, 0, Math.cos(a0) * 70, Math.sin(a0) * 70, Math.cos(a0 + 0.16) * 70, Math.sin(a0 + 0.16) * 70);
+      }
+      rays.setScale(0.2);
+      this.tweens.add({ targets: rays, scale: 1.1, angle: 40, alpha: 0, duration: 1000, ease: 'Quad.easeOut', onComplete: () => rays.destroy() });
+      // golden confetti rain
+      const rain = this.add.particles(0, -4, 'p-bullseye', {
+        x: { min: 100, max: 240 },
+        speedY: { min: 30, max: 70 },
+        speedX: { min: -15, max: 15 },
+        gravityY: 40,
+        lifespan: 1800,
+        quantity: 2,
+        frequency: 25,
+        rotate: { min: 0, max: 360 },
+      });
+      this.time.delayedCall(500, () => rain.stop());
+      this.time.delayedCall(2600, () => rain.destroy());
       const sp = this.add.particles(x, y, 'sparkle', {
         speed: { min: 30, max: 95 },
         angle: { min: 0, max: 360 },

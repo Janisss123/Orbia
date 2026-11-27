@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { Wordmark } from './Art';
-import { PixelIcon } from './PixelIcon';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { TargetIcon, Wordmark } from './Art';
+import { PixelIcon, type IconName } from './PixelIcon';
 import { isMuted, setMuted, sfx, unlockAudio } from '@/audio/sfx';
-import { useSession } from '@/auth/SessionProvider';
 import { RESULT_COLORS, RESULT_NAMES, RESULT_ORDER } from '@/art/palette';
 import { POINTS, SCORING_VERSIONS, CURRENT_SCORING_VERSION } from '@core/scoring.ts';
+import { useSession } from '@/auth/SessionProvider';
 
-export function SoundToggle() {
+export function SoundToggle({ dark = false }: { dark?: boolean }) {
   const [muted, setM] = useState(isMuted());
   return (
     <button
       type="button"
-      className="icon-btn"
+      className={dark ? 'icon-btn-dark' : 'icon-btn'}
       aria-pressed={!muted}
       aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
       title={muted ? 'Sound off' : 'Sound on'}
@@ -28,29 +28,77 @@ export function SoundToggle() {
   );
 }
 
-export function Header({ right }: { right?: ReactNode }) {
-  const { user, mode } = useSession();
+const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+  { to: '/', label: 'Home', icon: 'home', end: true },
+  { to: '/play', label: 'Daily', icon: 'target' },
+  { to: '/leaderboard', label: 'Leaderboard', icon: 'trophy' },
+  { to: '/profile', label: 'Profile', icon: 'user' },
+];
+
+/** Top bar. `dark` sits on the night stage; desktop shows the four main links. */
+export function Header({ dark = false }: { dark?: boolean }) {
+  const linkBase = 'px-3 py-2 font-display text-[15px] font-semibold uppercase tracking-wide transition-colors';
   return (
-    <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-6">
+    <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 pb-2 pt-3 sm:px-6 sm:pt-4">
       <Link to="/" className="shrink-0 transition-transform hover:-translate-y-0.5" aria-label="ORBIA home">
         <Wordmark size="sm" />
       </Link>
-      <nav className="flex items-center gap-2" aria-label="Main">
-        {right}
-        <NavLink to="/leaderboard" className="icon-btn" aria-label="Leaderboard" title="Leaderboard">
-          <PixelIcon name="trophy" />
-        </NavLink>
-        <SoundToggle />
-        <NavLink
-          to="/profile"
-          className="btn btn-cream h-10 px-2.5 text-sm normal-case"
-          aria-label={user?.isGuest ? 'Profile (playing as guest)' : 'Profile'}
-        >
-          <PixelIcon name="user" />
-          <span className="hidden sm:inline">{user && !user.isGuest ? 'Profile' : mode === 'local' ? 'Stats' : 'Sign in'}</span>
-        </NavLink>
+      <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        {NAV.map((n) => (
+          <NavLink
+            key={n.to}
+            to={n.to}
+            end={n.end}
+            onClick={n.to === '/play' ? unlockAudio : undefined}
+            className={({ isActive }) =>
+              `${linkBase} ${dark ? (isActive ? 'text-gold' : 'text-cream/80 hover:text-cream') : isActive ? 'text-orchid-dark' : 'text-ink-soft hover:text-ink'}`
+            }
+          >
+            {n.label}
+          </NavLink>
+        ))}
       </nav>
+      <div className="flex items-center gap-2">
+        <SoundToggle dark={dark} />
+      </div>
     </header>
+  );
+}
+
+/** Mobile tab bar — Home, Daily, Leaderboard, Profile. Hidden while playing. */
+export function BottomNav() {
+  const { pathname } = useLocation();
+  if (pathname === '/play') return null;
+  return (
+    <nav
+      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t-[3px] border-ink bg-night md:hidden"
+      aria-label="Main"
+      style={{ paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
+    >
+      <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
+        {NAV.map((n) => (
+          <li key={n.to}>
+            <NavLink
+              to={n.to}
+              end={n.end}
+              onClick={n.to === '/play' ? unlockAudio : undefined}
+              className={({ isActive }) =>
+                `flex h-full flex-col items-center justify-center gap-1 ${isActive ? 'text-gold' : 'text-cream/70 active:text-cream'}`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={`flex h-8 w-10 items-center justify-center ${n.to === '/play' ? 'bg-gold text-ink' : ''} ${isActive && n.to !== '/play' ? 'bg-white/10' : ''}`} style={n.to === '/play' ? { boxShadow: '0 3px 0 #0f0b1c' } : undefined}>
+                    <PixelIcon name={n.icon} size={18} />
+                  </span>
+                  <span className="font-label text-[9px] uppercase tracking-wider">{n.label}</span>
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -58,19 +106,19 @@ export function LocalModeBanner() {
   const { mode } = useSession();
   if (mode !== 'local') return null;
   return (
-    <div className="border-b-[3px] border-ink bg-gold-light px-4 py-1.5 text-center text-xs text-ink sm:text-sm">
-      <strong className="font-semibold">Local mode</strong> — no backend is configured, so progress is saved on this device only and there is no global leaderboard.
+    <div className="bg-gold-light px-4 py-1 text-center text-[11px] leading-snug text-ink sm:text-xs">
+      <strong className="font-bold">Preview mode</strong> · progress is saved on this device only, no global leaderboard yet.
     </div>
   );
 }
 
 export function Footer() {
   return (
-    <footer className="mx-auto mt-12 w-full max-w-5xl px-4 pb-10 sm:px-6">
-      <div className="dotted-rule mb-5 opacity-30" />
+    <footer className="mx-auto mt-16 w-full max-w-5xl px-4 pb-28 sm:px-6 md:pb-10">
+      <div className="dotted-rule mb-5 text-ink/20" />
       <div className="flex flex-col items-center justify-between gap-3 text-sm text-ink-soft sm:flex-row">
-        <p>
-          <span className="font-semibold text-ink">ORBIA</span> · How close can you get? · New challenge daily at 00:00 UTC
+        <p className="flex items-center gap-2">
+          <TargetIcon size={18} R={6} /> <span className="font-display font-semibold text-ink">ORBIA</span> · New challenge daily at 00:00 UTC
         </p>
         <nav className="flex gap-4" aria-label="Footer">
           <Link to="/how-to-play" className="underline decoration-2 underline-offset-4 hover:text-ink">
@@ -78,9 +126,6 @@ export function Footer() {
           </Link>
           <Link to="/leaderboard" className="underline decoration-2 underline-offset-4 hover:text-ink">
             Leaderboard
-          </Link>
-          <Link to="/profile" className="underline decoration-2 underline-offset-4 hover:text-ink">
-            Profile
           </Link>
         </nav>
       </div>
@@ -103,18 +148,18 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-3 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-night/70 p-3 sm:items-center" onClick={onClose}>
       <div
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="panel max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5 animate-rise focus:outline-none"
+        className="card max-h-[88dvh] w-full max-w-lg overflow-y-auto p-5 animate-slideup focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-bold">{title}</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="h-display text-2xl">{title}</h2>
           <button type="button" className="icon-btn h-9 w-9" onClick={onClose} aria-label="Close">
             <PixelIcon name="close" size={14} />
           </button>
@@ -125,53 +170,57 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
-export function ScoringTable() {
+/** The five rings, their rule and their points — a visual legend. */
+export function ScoringLegend({ dark = false }: { dark?: boolean }) {
   const t = SCORING_VERSIONS[CURRENT_SCORING_VERSION];
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
   const rule: Record<string, string> = {
     bullseye: 'Exactly right',
-    extremely_close: `Within ${t.extremelyClose * 100}%`,
-    close: `Within ${t.close * 100}%`,
-    far_away: `Within ${t.farAway * 100}%`,
-    completely_wrong: 'Further off — the arrow misses',
+    extremely_close: `Within ${pct(t.extremelyClose)}`,
+    close: `Within ${pct(t.close)}`,
+    far_away: `Within ${pct(t.farAway)}`,
+    completely_wrong: 'Further off — a miss',
   };
   return (
-    <ul className="space-y-1.5">
+    <ul className="grid gap-1.5">
       {RESULT_ORDER.map((k) => (
-        <li key={k} className="flex items-center gap-3 border-2 border-ink bg-white/70 px-2 py-1.5">
-          <span className="h-5 w-5 shrink-0 border-2 border-ink" style={{ background: RESULT_COLORS[k].base, boxShadow: `inset 2px 2px 0 ${RESULT_COLORS[k].light}` }} />
-          <span className="flex-1">
-            <span className="font-semibold">{RESULT_NAMES[k]}</span>
-            <span className="block text-xs text-ink-soft">{rule[k]}</span>
+        <li key={k} className={`flex items-center gap-3 px-2.5 py-2 ${dark ? 'bg-white/5' : 'bg-white/60'}`}>
+          <span className="h-4 w-4 shrink-0 border-2 border-ink" style={{ background: RESULT_COLORS[k].base, boxShadow: `inset 2px 2px 0 ${RESULT_COLORS[k].light}` }} />
+          <span className="min-w-0 flex-1">
+            <span className="font-display text-[15px] font-semibold">{RESULT_NAMES[k]}</span>
+            <span className={`ml-2 text-xs ${dark ? 'text-cream/60' : 'text-ink-mute'}`}>{rule[k]}</span>
           </span>
-          <span className="font-display text-lg font-bold tabular-nums">{POINTS[k].toLocaleString('en-US')}</span>
+          <span className="font-display text-sm font-bold tabular-nums">{POINTS[k].toLocaleString('en-US')}</span>
         </li>
       ))}
     </ul>
   );
 }
 
+/** Back-compat name used by older imports. */
+export const ScoringTable = ScoringLegend;
+
 export function HowToPlayContent() {
   return (
-    <div className="space-y-4 text-ink-soft">
-      <ol className="space-y-2">
+    <div className="space-y-5">
+      <ol className="grid gap-3 sm:grid-cols-3">
         {[
-          ['Seven questions a day', 'Everyone in the world gets the same seven numerical questions. A new set arrives at 00:00 UTC.'],
-          ['Make your estimate', 'Type a number and fire. Your archer shoots the moment you submit — one arrow per question, no do-overs.'],
-          ['The closer, the closer', 'Accuracy decides where the arrow lands. Hit the exact answer for a golden BULLSEYE.'],
+          ['Estimate', 'Seven tough numerical questions, the same for everyone today.'],
+          ['Fire', 'Your answer is your arrow. One shot per question — no do-overs.'],
+          ['Score', 'The closer your guess, the closer to the gold. Max 7,000.'],
         ].map(([t, d], i) => (
-          <li key={t} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-ink bg-gold font-bold text-ink">{i + 1}</span>
-            <span>
-              <span className="block font-semibold text-ink">{t}</span>
+          <li key={t} className="flex gap-3 sm:flex-col sm:gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink bg-gold font-display font-bold text-ink">{i + 1}</span>
+            <span className="text-sm text-ink-soft">
+              <span className="block font-display text-base font-semibold text-ink">{t}</span>
               {d}
             </span>
           </li>
         ))}
       </ol>
-      <ScoringTable />
-      <p className="text-sm">
-        Accuracy is measured relative to the size of the answer, so 54 countries and 8,849 metres are judged fairly. Years and very small numbers use fixed, question-specific
-        scales. A perfect day scores <strong className="text-ink">7,000</strong>.
+      <ScoringLegend />
+      <p className="text-xs text-ink-mute">
+        Accuracy is relative to the size of the answer. Years and very small numbers use fixed, question-specific scales so nobody gets a free pass.
       </p>
     </div>
   );

@@ -14,15 +14,22 @@ single source of truth for the database migration, local mode and the tests.
 
 ## Scales
 
-`error = |guess − answer| / scale`. With v1, ≤ 5 % is purple, ≤ 15 % red and ≤ 40 % green.
+## Difficulty
 
-| Kind of answer | Set `scale` to | Effect |
+ORBIA questions should be **hard to know but possible to estimate**. A good
+question makes a player reason ("a bridge span… more than a kilometre, less than
+three?"). Avoid anything most players know outright: famous dates, school facts,
+counts like "states in the USA", and plain arithmetic.
+
+`error = |guess − answer| / scale`. With v2, ≤ 10 % is purple, ≤ 30 % red and ≤ 75 % green.
+
+| Kind of answer | Set `scale` to | Effect (v2) |
 | --- | --- | --- |
 | Most quantities | *(omit)* | Relative error |
-| Modern years (1800+) | `40` (`MODERN`) | ±2 y purple, ±6 y red, ±16 y green |
-| Early modern / medieval / ancient years | `60` / `100` / `150` | Wider tolerance for older dates |
-| Answers 1–4 | `4` (`TINY`) | Off by one is green, not gray |
-| Precise decimals (9.58 s, 2.54 cm) | a hand-picked value | Keeps the tolerance meaningful |
+| Years after 1800 | `25` (`Y25`) | ±2.5 y purple, ±7.5 y red, ±19 y green |
+| 1500–1799 / 1000–1499 / before 1000 | `40` / `60` / `100` (`Y40`/`Y60`/`Y100`) | Wider for older dates |
+| Answers 1–4 | `4` (`TINY`) | Off by one is red, not gray |
+| Precise decimals (10.49 s) | a hand-picked value | Keeps the tolerance meaningful |
 
 A zero answer **must** have a scale (the database enforces this).
 
@@ -31,13 +38,14 @@ A zero answer **must** have a scale (the database enforces this).
 ```bash
 # 1. edit content/questions.ts (new ids continue the category sequence, e.g. geo-078)
 npm run test -- questions      # validates ids, fields, uniqueness, self-bullseye
-npm run seed:generate          # rewrites supabase/migrations/…_question_pool.sql
+npm run seed:generate -- 2027XXXXXXXXXX_question_pool_vN.sql   # writes a NEW migration
 # 2. apply to production: copy the generated SQL into a new timestamped migration
 #    (or run it in the SQL editor). It is an idempotent upsert.
 supabase db push
 ```
 
 - **Ids are permanent.** Never reuse an id for a different fact, because past attempts reference it.
+- **Changing a question's scale or answer means a new id**: retire the old one (add it to `RETIRED`) and add the new one, so published challenges keep scoring exactly as they did.
 - **Retire** a question with `active: false`. Do not delete it.
 - Fixing a typo or a source in place is fine. If the **answer** changes, add a new question with a new id and retire the old one, so that historical results stay consistent.
 - Geography should stay the largest category. The daily selector uses the least-recently-used question per category, so a bigger pool means fewer repeats.

@@ -27,17 +27,22 @@ error  = |guess − answer| / scale
 exact  = |guess − answer| ≤ 1e-9·max(1,|answer|)   (only absorbs float noise)
 ```
 
-| Version `v1` | Condition | Points |
-| --- | --- | --- |
-| BULLSEYE | exact | 1000 |
-| EXTREMELY CLOSE | error ≤ 0.05 | 750 |
-| CLOSE | error ≤ 0.15 | 500 |
-| FAR AWAY | error ≤ 0.40 | 250 |
-| COMPLETELY WRONG | otherwise | 0 |
+| Result | `v1` (launch) | `v2` (current) | Points |
+| --- | --- | --- | --- |
+| BULLSEYE | exact | exact | 1000 |
+| EXTREMELY CLOSE | error ≤ 0.05 | error ≤ 0.10 | 750 |
+| CLOSE | ≤ 0.15 | ≤ 0.30 | 500 |
+| FAR AWAY | ≤ 0.40 | ≤ 0.75 | 250 |
+| COMPLETELY WRONG | otherwise | otherwise | 0 |
+
+All bounds are inclusive. v2 is more forgiving because the questions became much
+harder (see QUESTIONS.md). `CURRENT_SCORING_VERSION` is stamped on every newly
+published challenge. A challenge published under v1, and every attempt and answer
+on it, keeps v1 forever. Nothing is ever rescored.
 
 - **Fair across scales.** By default the error is relative, so 52 vs 54 countries and 8,500 vs 8,849 m are judged the same way.
 - **Question-specific scales** cover cases where relative error is unfair:
-  - **Years** use an absolute scale (40 for modern, 60 for early modern, 100 for medieval, 150 for ancient). Being 3 years off on the iPhone (2007) counts as *close* rather than an almost-perfect 0.15 %.
+  - **Years** use an absolute scale. Under v2 these are 25 (after 1800), 40 (1500–1799), 60 (1000–1499) and 100 (before 1000), so 1863 vs 1870 is *close* and 1863 vs 1900 is a miss. Without the scale, both would be under 2 % and count as near-perfect. Year questions from the v1 era kept their v1 scales and were retired; their v2 versions use new ids.
   - **Tiny counts** (answers of 1–4) use `scale: 4`, so being off by one is *far away* rather than *completely wrong*.
   - **Precise measurements** such as 9.58 s or 2.54 cm have their own scales.
 - **Negative numbers and BC years** work naturally (Caesar: −44). **Zero answers** must declare a scale (enforced by a database constraint).
