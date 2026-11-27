@@ -1,0 +1,42 @@
+/// <reference types="vitest/config" />
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  // Local mode = no Supabase project configured at build time. The local adapter
+  // (and the bundled question pool it needs) is compiled out of backend builds.
+  const localMode = !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY;
+  return {
+    plugins: [react()],
+    define: {
+      __LOCAL_MODE__: JSON.stringify(localMode),
+    },
+    resolve: {
+      alias: {
+        '@core': fileURLToPath(new URL('./supabase/functions/_shared/core', import.meta.url)),
+        '@content': fileURLToPath(new URL('./content', import.meta.url)),
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
+    },
+    build: {
+      target: 'es2020',
+      sourcemap: false,
+      chunkSizeWarningLimit: 1600,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            phaser: ['phaser'],
+            supabase: ['@supabase/supabase-js'],
+          },
+        },
+      },
+    },
+    test: {
+      include: ['tests/**/*.test.ts'],
+      environment: 'node',
+      testTimeout: 30000,
+    },
+  };
+});
