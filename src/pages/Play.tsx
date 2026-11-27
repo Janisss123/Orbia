@@ -383,16 +383,16 @@ function RevealCard({
       </div>
       <div className="p-4 sm:p-6">
         <p className="text-ink-soft">{shot.text}</p>
-        <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <div className="border-2 border-ink bg-white/70 p-3">
             <dt className="label text-ink-soft">Your answer</dt>
-            <dd className="mt-1 font-display text-xl font-bold tabular-nums">{formatAnswer(shot.playerAnswer, shot.unit, shot.decimals)}</dd>
+            <dd className="mt-1 break-words font-display text-lg font-bold tabular-nums sm:text-xl">{formatAnswer(shot.playerAnswer, shot.unit, shot.decimals)}</dd>
           </div>
           <div className="border-2 border-ink p-3" style={{ background: '#ffe58f' }}>
             <dt className="label text-ink-soft">Correct answer</dt>
-            <dd className="mt-1 font-display text-xl font-bold tabular-nums">{formatAnswer(shot.correctAnswer, shot.unit, shot.decimals)}</dd>
+            <dd className="mt-1 break-words font-display text-lg font-bold tabular-nums sm:text-xl">{formatAnswer(shot.correctAnswer, shot.unit, shot.decimals)}</dd>
           </div>
-          <div className="border-2 border-ink bg-white/70 p-3">
+          <div className="col-span-2 border-2 border-ink bg-white/70 p-3 sm:col-span-1">
             <dt className="label text-ink-soft">Difference</dt>
             <dd className="mt-1 font-display text-xl font-bold tabular-nums">
               {formatDifference(shot.difference, shot.unit, shot.decimals)}

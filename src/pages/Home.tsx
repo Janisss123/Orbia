@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { HeroScene } from '@/components/HeroScene';
 import { Wordmark } from '@/components/Art';
@@ -128,7 +129,15 @@ function Stat({ label, value, icon, accent }: { label: string; value: number; ic
 }
 
 export default function Home() {
-  const { data: state, loading, error } = useApiData((api) => api.getState());
+  const { data: state, loading, error, reload } = useApiData((api) => api.getState());
+  // a new ORBIA starts at 00:00 UTC — refresh without needing a page reload
+  useEffect(() => {
+    if (!state) return;
+    const ms = Date.parse(state.resetsAt) - Date.now() + 1500;
+    if (ms > 2 ** 31 - 1) return;
+    const t = setTimeout(reload, Math.max(1000, ms));
+    return () => clearTimeout(t);
+  }, [state, reload]);
   const { data: board } = useApiData((api) => api.getLeaderboard(undefined, 10));
   const results = (state?.shots.map((s) => s.result) ?? []) as ResultKey[];
 

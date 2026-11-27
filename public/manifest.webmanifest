@@ -1,0 +1,10 @@
+{
+  "name": "ORBIA — How close can you get?",
+  "short_name": "ORBIA",
+  "description": "A daily pixel-art estimation game. Seven questions, one arrow each.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3ead8",
+  "theme_color": "#f3ead8",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

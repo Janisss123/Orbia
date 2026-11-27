@@ -1,0 +1,21 @@
+# Pre-publishes today's and tomorrow's ORBIA challenge every evening (UTC).
+# Challenges are also created on first request, so this is a safety net that
+# guarantees the set exists before anyone plays.
+# Requires repository secrets: SUPABASE_URL, SUPABASE_ANON_KEY, ORBIA_CRON_SECRET.
+name: Publish daily challenge
+on:
+  schedule:
+    - cron: '37 22 * * *'
+  workflow_dispatch:
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    if: ${{ vars.ORBIA_PUBLISH_ENABLED == 'true' }}
+    steps:
+      - name: Publish
+        run: |
+          curl --fail-with-body -sS -X POST "${{ secrets.SUPABASE_URL }}/functions/v1/orbia-api" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "x-orbia-cron-secret: ${{ secrets.ORBIA_CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"publish"}'

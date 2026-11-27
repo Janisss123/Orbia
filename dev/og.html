@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>og (dev only)</title>
+<style>html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#f3ead8}</style>
+<script type="module">import '/src/index.css';</script></head>
+<body><canvas id="c" width="1200" height="630" style="image-rendering:pixelated"></canvas>
+<script type="module">
+import { drawBackdrop, drawTarget, drawArcher, drawBow, drawCloud, TARGET, BOW_POS, BOW_GRIP, ARCHER_HAND } from '/src/art/sprites.ts';
+import { drawEmbeddedArrow } from '/src/art/composite.ts';
+import { arrivalAngle } from '/src/game/flight.ts';
+await document.fonts.load('700 120px "Pixelify Sans"'); await document.fonts.load('600 48px "Pixelify Sans"');
+const bg = drawBackdrop(); const x = bg.ctx;
+x.drawImage(drawCloud(42,15,1).canvas, 20, 12); x.drawImage(drawCloud(54,17,9).canvas, 120, 6);
+const t = drawTarget(TARGET.R); x.drawImage(t.canvas, Math.round(TARGET.x - t.w/2), Math.round(TARGET.y - t.h/2));
+for (const [r,a] of [[0.03,-1],[0.33,0.8],[0.58,-2.3]]) { const px = TARGET.x+Math.cos(a)*r*TARGET.R, py = TARGET.y+Math.sin(a)*r*TARGET.R; x.fillStyle='#271f35'; x.fillRect(Math.round(px)-1,Math.round(py)-1,2,2); drawEmbeddedArrow(x, px, py, arrivalAngle(px,py)); }
+const ar = drawArcher(); x.drawImage(ar.canvas, BOW_POS.x + BOW_GRIP.x - ARCHER_HAND.x, BOW_POS.y + BOW_GRIP.y - ARCHER_HAND.y); x.drawImage(drawBow().canvas, BOW_POS.x, BOW_POS.y);
+const c = document.getElementById('c').getContext('2d'); c.imageSmoothingEnabled = false;
+// 240x160 scene scaled x4 = 960x640 → crop to 1200x630 by drawing at 5x offset
+c.drawImage(bg.canvas, 0, 0, 240, 160, -0, -85, 1200, 800);
+c.fillStyle = 'rgba(39,31,53,0.0)';
+const txt = (s, X, Y, font, fill, sw, shadow) => { c.font = font; c.lineJoin='miter'; c.lineWidth = sw; if (shadow) { c.strokeStyle = shadow; c.strokeText(s, X+sw*0.7, Y+sw*0.7); c.fillStyle = shadow; c.fillText(s, X+sw*0.7, Y+sw*0.7);} c.strokeStyle='#271f35'; c.strokeText(s,X,Y); c.fillStyle=fill; c.fillText(s,X,Y); };
+txt('ORBIA', 60, 150, '700 150px "Pixelify Sans"', '#fbf5ea', 16, '#7f5ae0');
+txt('How close can you get?', 64, 230, '600 52px "Pixelify Sans"', '#ffe58f', 10);
+window.done = true;
+</script></body></html>
