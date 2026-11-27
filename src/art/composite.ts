@@ -1,3 +1,4 @@
+import { CURRENT_SCORING_VERSION } from '@core/scoring.ts';
 import { C } from './palette';
 import { ARROW_ENTRY_ORIGIN, ARROW_H, ARROW_HEAD, ARROW_W, TARGET, drawArrow, drawTarget } from './sprites';
 import { raster, type Raster } from './pixel';
@@ -43,7 +44,7 @@ export interface ShotLite {
  * The target with a day's shots, exactly where the game placed them. Misses are
  * marked outside the rim with a grey cross. Returns a low-res raster to scale up.
  */
-export function renderTargetBoard(shots: ShotLite[], date: string, version = 'v1', R = TARGET.R): Raster {
+export function renderTargetBoard(shots: ShotLite[], date: string, version = CURRENT_SCORING_VERSION, R = TARGET.R): Raster {
   const t = drawTarget(R);
   // room for misses (up to 1.58 R) plus the protruding arrow shaft
   const reach = Math.ceil(R * 1.58 + ARROW_W - ARROW_HEAD + 2);

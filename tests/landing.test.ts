@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDING_BANDS, RING_EDGES, landingFor, landingRadius } from '@/game/landing';
-import { SCORING_VERSIONS, scoreAnswer } from '@core/scoring.ts';
+import { CURRENT_SCORING_VERSION, SCORING_VERSIONS, scoreAnswer } from '@core/scoring.ts';
 import type { ResultCategory } from '@core/types.ts';
 
 const ringOf = (r: number): ResultCategory =>
@@ -62,8 +62,17 @@ describe('arrow landing geometry', () => {
     }
   });
 
+  it('maps both scoring versions to the right rings', () => {
+    for (const v of ['v1', 'v2']) {
+      for (let e = 0.001; e < 5; e *= 1.07) {
+        const s = scoreAnswer({ answer: 1 }, 1 + e, v);
+        expect(ringOf(landingRadius(s.result, s.error, 'k', v))).toBe(s.result);
+      }
+    }
+  });
+
   it('handles the versioned thresholds', () => {
-    const t = SCORING_VERSIONS.v1;
+    const t = SCORING_VERSIONS[CURRENT_SCORING_VERSION];
     expect(landingRadius('extremely_close', t.extremelyClose, 'k')).toBeCloseTo(LANDING_BANDS.extremely_close[1]);
     expect(landingRadius('far_away', t.farAway, 'k')).toBeCloseTo(LANDING_BANDS.far_away[1]);
     expect(landingRadius('completely_wrong', 1e12, 'k')).toBeCloseTo(LANDING_BANDS.completely_wrong[1]);

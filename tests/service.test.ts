@@ -78,7 +78,7 @@ describe('daily challenge flow', () => {
 
   it('resumes an interrupted session from saved progress', async () => {
     await answerFor(alice);
-    await answerFor(alice, 0.1);
+    await answerFor(alice, 0.2);
     // simulate a reload: brand-new service over the same storage
     const svc2 = new GameService(new MemoryRepo(QUESTIONS, repo.data, clock), clock);
     const s = await svc2.getDailyState(alice);
@@ -138,7 +138,7 @@ describe('streaks, stats and profile', () => {
   it('counts a streak only for full completions on consecutive days', async () => {
     await playAll(alice);
     now = new Date('2026-12-02T08:00:00Z');
-    await playAll(alice, 0.1);
+    await playAll(alice, 0.2);
     let p = await svc.getProfile(alice);
     expect(p.stats.currentStreak).toBe(2);
     expect(p.stats.effectiveStreak).toBe(2);
@@ -175,7 +175,7 @@ describe('leaderboard & percentile', () => {
   });
 
   it('computes real percentiles once enough players finish, and ranks ties', async () => {
-    const offsets = [0, 0.1, 0.1, 0.3, 0.3, 1, 1];
+    const offsets = [0, 0.2, 0.2, 0.5, 0.5, 2, 2]; // bullseye, close, far, wrong under v2
     const players = offsets.map((_, i) => ({ userId: `p${i}`, isGuest: i % 2 === 0 }));
     for (let i = 0; i < players.length; i++) {
       now = new Date(`2026-12-01T1${i}:00:00Z`);

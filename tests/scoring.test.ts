@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CURRENT_SCORING_VERSION,
   MAX_DAILY_SCORE,
   POINTS,
   QUESTIONS_PER_DAY,
@@ -8,6 +9,7 @@ import {
   referenceScale,
   scoreAnswer,
 } from '@core/scoring.ts';
+import { scoreAnswer as scoreV } from '@core/scoring.ts';
 
 const q = (answer: number, scale?: number) => ({ answer, scale });
 
@@ -18,16 +20,46 @@ describe('scoreAnswer — five categories', () => {
     expect(scoreAnswer(q(54), 53).result).not.toBe('bullseye');
   });
 
-  it('maps errors to categories with inclusive upper bounds', () => {
-    const t = SCORING_VERSIONS.v1;
-    // answer 1000, relative error = |g − 1000| / 1000
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.extremelyClose).result).toBe('extremely_close');
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.extremelyClose + 0.001).result).toBe('close');
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.close).result).toBe('close');
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.close + 0.001).result).toBe('far_away');
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.farAway).result).toBe('far_away');
-    expect(scoreAnswer(q(1000), 1000 + 1000 * t.farAway + 0.001).result).toBe('completely_wrong');
+  it('uses the v2 thresholds for new challenges (10 % / 30 % / 75 %, inclusive)', () => {
+    expect(CURRENT_SCORING_VERSION).toBe('v2');
+    expect(SCORING_VERSIONS.v2).toEqual({ extremelyClose: 0.1, close: 0.3, farAway: 0.75 });
+    // the worked example: correct answer 10,000
+    expect(scoreAnswer(q(10000), 10000).result).toBe('bullseye');
+    expect(scoreAnswer(q(10000), 9500).result).toBe('extremely_close');
+    expect(scoreAnswer(q(10000), 8000).result).toBe('close');
+    expect(scoreAnswer(q(10000), 5000).result).toBe('far_away');
+    expect(scoreAnswer(q(10000), 1000).result).toBe('completely_wrong');
+    // exact boundaries are inclusive
+    expect(scoreAnswer(q(10000), 9000).result).toBe('extremely_close');
+    expect(scoreAnswer(q(10000), 11000).result).toBe('extremely_close');
+    expect(scoreAnswer(q(10000), 8999.99).result).toBe('close');
+    expect(scoreAnswer(q(10000), 7000).result).toBe('close');
+    expect(scoreAnswer(q(10000), 6999.99).result).toBe('far_away');
+    expect(scoreAnswer(q(10000), 2500).result).toBe('far_away');
+    expect(scoreAnswer(q(10000), 17500).result).toBe('far_away');
+    expect(scoreAnswer(q(10000), 2499.99).result).toBe('completely_wrong');
+    expect(scoreAnswer(q(10000), 17500.01).result).toBe('completely_wrong');
   });
+
+  it('keeps v1 available so published v1 challenges never change', () => {
+    expect(scoreAnswer(q(10000), 9500, 'v1').result).toBe('extremely_close');
+    expect(scoreAnswer(q(10000), 8000, 'v1').result).toBe('far_away');
+    expect(scoreAnswer(q(10000), 5000, 'v1').result).toBe('completely_wrong');
+  });
+
+  for (const version of ['v1', 'v2']) {
+  it(`maps errors to categories with inclusive upper bounds (${version})`, () => {
+    const t = SCORING_VERSIONS[version];
+    const sc = (a: number, g: number) => scoreAnswer(q(a), g, version);
+    // answer 1000, relative error = |g − 1000| / 1000
+    expect(sc(1000, 1000 + 1000 * t.extremelyClose).result).toBe('extremely_close');
+    expect(sc(1000, 1000 + 1000 * t.extremelyClose + 0.001).result).toBe('close');
+    expect(sc(1000, 1000 + 1000 * t.close).result).toBe('close');
+    expect(sc(1000, 1000 + 1000 * t.close + 0.001).result).toBe('far_away');
+    expect(sc(1000, 1000 + 1000 * t.farAway).result).toBe('far_away');
+    expect(sc(1000, 1000 + 1000 * t.farAway + 0.001).result).toBe('completely_wrong');
+  });
+  }
 
   it('gives the documented points', () => {
     expect(POINTS).toEqual({ bullseye: 1000, extremely_close: 750, close: 500, far_away: 250, completely_wrong: 0 });
@@ -55,7 +87,8 @@ describe('scoreAnswer — five categories', () => {
   });
 });
 
-describe('scoreAnswer — unusual values', () => {
+describe('scoreAnswer — unusual values (v1 reference)', () => {
+  const scoreAnswer = (qq: { answer: number; scale?: number }, g: number, v = 'v1') => scoreV(qq, g, v);
   it('never divides by zero for a zero answer', () => {
     expect(referenceScale(q(0))).toBe(1);
     expect(scoreAnswer(q(0), 0).result).toBe('bullseye');
@@ -113,6 +146,36 @@ describe('scoreAnswer — unusual values', () => {
     expect(() => scoreAnswer(q(1), Infinity)).toThrow();
     expect(() => scoreAnswer(q(1), 1e16)).toThrow();
     expect(() => scoreAnswer(q(1), 1, 'v999')).toThrow();
+  });
+});
+
+describe('scoreAnswer — special cases under v2', () => {
+  it('keeps year questions fair with absolute scales', () => {
+    const y = q(1863, 25); // modern year scale
+    expect(scoreAnswer(y, 1863).result).toBe('bullseye');
+    expect(scoreAnswer(y, 1861).result).toBe('extremely_close');
+    expect(scoreAnswer(y, 1870).result).toBe('close');
+    expect(scoreAnswer(y, 1880).result).toBe('far_away');
+    expect(scoreAnswer(y, 1900).result).toBe('completely_wrong');
+    // relative error would have called 1700 'extremely close' — the scale prevents it
+    expect(scoreAnswer(y, 1700).result).toBe('completely_wrong');
+  });
+
+  it('handles zero, negatives, decimals, tiny and huge answers', () => {
+    expect(scoreAnswer(q(0, 10), 0).result).toBe('bullseye');
+    expect(scoreAnswer(q(0, 10), 2).result).toBe('close');
+    expect(scoreAnswer(q(-89.2), -82).result).toBe('extremely_close');
+    expect(scoreAnswer(q(-89.2), -80).result).toBe('close');
+    expect(scoreAnswer(q(-89.2), 89.2).result).toBe('completely_wrong');
+    expect(scoreAnswer(q(-753, 100), -745).result).toBe('extremely_close');
+    expect(scoreAnswer(q(-753, 100), -700).result).toBe('far_away');
+    expect(scoreAnswer(q(7.26), 7.26).result).toBe('bullseye');
+    expect(scoreAnswer(q(7.26), 8).result).toBe('close');
+    expect(scoreAnswer(q(2, 4), 3).result).toBe('close');
+    expect(scoreAnswer(q(2, 4), 5).result).toBe('far_away');
+    expect(scoreAnswer(q(2, 4), 6).result).toBe('completely_wrong');
+    expect(scoreAnswer(q(126146099), 120000000).result).toBe('extremely_close');
+    expect(scoreAnswer(q(126146099), 1e9).result).toBe('completely_wrong');
   });
 });
 

@@ -12,6 +12,9 @@ import type { Question, ResultCategory } from './types.ts';
  *   e ≤ farAway            → FAR AWAY           250
  *   otherwise              → COMPLETELY WRONG     0
  *
+ *   v1 (launch):     5 % / 15 % / 40 %
+ *   v2 (current):   10 % / 30 % / 75 %  — more forgiving, paired with harder questions
+ *
  * Thresholds are versioned. A daily challenge stores the version it was
  * published with and every attempt stores the version it was scored with,
  * so thresholds can never change underneath an active challenge.
@@ -25,9 +28,11 @@ export interface ScoringThresholds {
 
 export const SCORING_VERSIONS: Record<string, ScoringThresholds> = {
   v1: { extremelyClose: 0.05, close: 0.15, farAway: 0.4 },
+  v2: { extremelyClose: 0.1, close: 0.3, farAway: 0.75 },
 };
 
-export const CURRENT_SCORING_VERSION = 'v1';
+/** Version stamped on newly published challenges. Older challenges keep theirs. */
+export const CURRENT_SCORING_VERSION = 'v2';
 
 export const POINTS: Record<ResultCategory, number> = {
   bullseye: 1000,

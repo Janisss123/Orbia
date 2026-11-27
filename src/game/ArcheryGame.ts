@@ -1,3 +1,4 @@
+import { CURRENT_SCORING_VERSION } from '@core/scoring.ts';
 import Phaser from 'phaser';
 import {
   ARCHER_HAND,
@@ -49,7 +50,7 @@ class RangeScene extends Phaser.Scene {
   draw = 0;
   reduced = false;
   date = '';
-  version = 'v1';
+  version = CURRENT_SCORING_VERSION;
   private stringGfx!: Phaser.GameObjects.Graphics;
   private nocked!: Phaser.GameObjects.Image;
   private targetBox!: Phaser.GameObjects.Container;

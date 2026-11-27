@@ -57,7 +57,8 @@ const SP = 'sports' as const;
 const B = 'business' as const;
 const E = 'entertainment' as const;
 
-export const QUESTIONS: Question[] = [
+/** Launch pool (v1 era). Kept forever so published challenges stay reproducible. */
+const LEGACY: Question[] = [
   // ───────────────────────────── GEOGRAPHY ─────────────────────────────
   q('geo-001', G, 1, 'How many countries are there in Africa?', 54, 'countries', 'United Nations member states'),
   q('geo-002', G, 1, 'How tall is Mount Everest, in meters?', 8849, 'm', 'China–Nepal joint survey (2020)'),
@@ -308,3 +309,242 @@ export const QUESTIONS: Question[] = [
   q('ent-012', E, 3, 'In what year was the Mona Lisa stolen from the Louvre?', 1911, 'year', 'Musée du Louvre', MODERN),
   q('ent-013', E, 3, 'In how many official (Eon Productions) James Bond films did Sean Connery star?', 6, 'films', 'Eon Productions'),
 ];
+
+// ════════════════════════════ 2026 DIFFICULTY OVERHAUL ════════════════════════════
+// Scoring v2 is generous (10 / 30 / 75 %), so questions must be hard to *know*
+// yet possible to *estimate*. Year scales are tighter so dates stay challenging:
+//   Y25  (1800+)      ±2.5 y purple · ±7.5 y red · ±19 y green
+//   Y40  (1500–1799)  ±4 · ±12 · ±30
+//   Y60  (1000–1499)  ±6 · ±18 · ±45
+//   Y100 (before 1000) ±10 · ±30 · ±75
+const Y25 = { scale: 25 };
+const Y40 = { scale: 40 };
+const Y60 = { scale: 60 };
+const Y100 = { scale: 100 };
+
+/**
+ * Retired from future challenges: too easy, common knowledge, plain arithmetic,
+ * or a year question re-issued below with a v2 scale. They stay in the pool
+ * (inactive) because already-published challenges reference them.
+ */
+const RETIRED = new Set([
+  // geography — instantly known counts and heights
+  'geo-001', 'geo-002', 'geo-003', 'geo-004', 'geo-010', 'geo-011', 'geo-021', 'geo-034', 'geo-043',
+  'geo-047', 'geo-053', 'geo-054', 'geo-058', 'geo-069', 'geo-072', 'geo-074',
+  // general knowledge — memorised facts and arithmetic
+  'gen-001', 'gen-002', 'gen-003', 'gen-004', 'gen-009', 'gen-010', 'gen-011', 'gen-012', 'gen-015',
+  'gen-017', 'gen-018', 'gen-019', 'gen-020', 'gen-021', 'gen-022', 'gen-025', 'gen-026', 'gen-028',
+  'gen-029', 'gen-031', 'gen-032', 'gen-033', 'gen-034', 'gen-037', 'gen-038',
+  // history — famous dates (and every v1-scaled year)
+  'his-001', 'his-002', 'his-003', 'his-004', 'his-005', 'his-006', 'his-007', 'his-008', 'his-009',
+  'his-010', 'his-011', 'his-012', 'his-014', 'his-015', 'his-016', 'his-017', 'his-018', 'his-019',
+  'his-021', 'his-023', 'his-024', 'his-025', 'his-027',
+  // science — school facts
+  'sci-001', 'sci-002', 'sci-004', 'sci-005', 'sci-006', 'sci-007', 'sci-008', 'sci-019', 'sci-020',
+  'sci-023', 'sci-024', 'sci-027',
+  // nature — easy animal facts
+  'nat-001', 'nat-002', 'nat-007', 'nat-008', 'nat-014', 'nat-015', 'nat-016', 'nat-017',
+  // sports — rules everyone knows
+  'spo-004', 'spo-005', 'spo-007', 'spo-008', 'spo-009', 'spo-012', 'spo-013', 'spo-015', 'spo-016', 'spo-017',
+  // business — well-known founding years (re-issued where obscure enough)
+  'biz-001', 'biz-002', 'biz-003', 'biz-004', 'biz-006', 'biz-007', 'biz-008', 'biz-009', 'biz-010',
+  'biz-011', 'biz-012', 'biz-014', 'biz-015',
+  // entertainment — easy counts and dates
+  'ent-001', 'ent-002', 'ent-003', 'ent-004', 'ent-005', 'ent-008', 'ent-009', 'ent-010', 'ent-011', 'ent-012',
+]);
+
+const ADDED: Question[] = [
+  // ───────────────────────────── GEOGRAPHY ─────────────────────────────
+  q('geo-078', G, 3, 'Counting every fjord and island, how long is Norway’s coastline in kilometers?', 100915, 'km', 'Norwegian Mapping Authority (Kartverket)'),
+  q('geo-079', G, 2, 'How long is the Trans-Siberian Railway from Moscow to Vladivostok, in kilometers?', 9289, 'km', 'Russian Railways'),
+  q('geo-080', G, 2, 'How long is the main span of San Francisco’s Golden Gate Bridge, in meters?', 1280, 'm', 'Golden Gate Bridge, Highway and Transportation District'),
+  q('geo-081', G, 3, 'Türkiye’s Çanakkale 1915 Bridge has the world’s longest suspension-bridge span. How long is that span, in meters?', 2023, 'm', 'General Directorate of Highways, Türkiye', { reference: '2022' }),
+  q('geo-082', G, 2, 'How tall is the Tokyo Skytree, in meters?', 634, 'm', 'Tobu Tower Skytree Co.'),
+  q('geo-083', G, 2, 'How tall is Toronto’s CN Tower, rounded to the nearest meter?', 553, 'm', 'Canada Lands Company'),
+  q('geo-084', G, 3, 'How tall is the Shanghai Tower, in meters?', 632, 'm', 'Council on Tall Buildings and Urban Habitat'),
+  q('geo-085', G, 2, 'How long is Switzerland’s Gotthard Base Tunnel, the world’s longest rail tunnel, rounded to the nearest kilometer?', 57, 'km', 'AlpTransit Gotthard AG'),
+  q('geo-086', G, 3, 'How deep is Lake Tanganyika at its deepest point, in meters?', 1470, 'm', 'Encyclopaedia Britannica'),
+  q('geo-087', G, 3, 'What is the surface area of Lake Superior, rounded to the nearest hundred square kilometers?', 82100, 'km²', 'U.S. Environmental Protection Agency'),
+  q('geo-088', G, 3, 'How many coral islands make up the Maldives?', 1192, 'islands', 'Government of the Maldives'),
+  q('geo-089', G, 3, 'A 2023 recount using digital maps changed Japan’s official island count. How many islands does Japan have?', 14125, 'islands', 'Geospatial Information Authority of Japan', { reference: '2023' }),
+  q('geo-090', G, 3, 'How long is the border between the United States and Canada, in kilometers?', 8891, 'km', 'International Boundary Commission'),
+  q('geo-091', G, 3, 'What was Japan’s population in its 2020 census?', 126146099, 'people', 'Statistics Bureau of Japan (2020 census)', { reference: '2020' }),
+  q('geo-092', G, 3, 'What was Australia’s population in its 2021 census?', 25422788, 'people', 'Australian Bureau of Statistics (2021 census)', { reference: '2021' }),
+  q('geo-093', G, 3, 'What was Canada’s population in its 2021 census?', 36991981, 'people', 'Statistics Canada (2021 census)', { reference: '2021' }),
+  q('geo-094', G, 2, 'What is the total area of Switzerland, in square kilometers?', 41285, 'km²', 'Swiss Federal Statistical Office'),
+  q('geo-095', G, 2, 'What is the area of Liechtenstein, in square kilometers?', 160, 'km²', 'Office of Statistics, Liechtenstein'),
+  q('geo-096', G, 2, 'How long is the Danube, from the Black Forest to the Black Sea, in kilometers?', 2850, 'km', 'Encyclopaedia Britannica'),
+  q('geo-097', G, 2, 'How long is the Volga, Europe’s longest river, in kilometers?', 3530, 'km', 'Encyclopaedia Britannica'),
+  q('geo-098', G, 2, 'How long is the Yangtze River, in kilometers?', 6300, 'km', 'Encyclopaedia Britannica'),
+  q('geo-099', G, 3, 'How high does Mauna Kea in Hawaii rise above sea level, in meters?', 4207, 'm', 'U.S. Geological Survey'),
+  q('geo-100', G, 3, 'How tall is Ojos del Salado, the world’s highest volcano, in meters?', 6893, 'm', 'Encyclopaedia Britannica'),
+  q('geo-101', G, 3, 'How tall is Chimborazo in Ecuador, in meters?', 6263, 'm', 'Instituto Geográfico Militar, Ecuador'),
+  q('geo-102', G, 2, 'How tall is the Zugspitze, Germany’s highest mountain, in meters?', 2962, 'm', 'Bavarian Agency for Digitisation, High-Speed Internet and Surveying'),
+  q('geo-103', G, 2, 'How tall is Ben Nevis, the highest mountain in the British Isles, in meters?', 1345, 'm', 'Ordnance Survey'),
+  q('geo-104', G, 3, 'Hornindalsvatnet in Norway is Europe’s deepest lake. How deep is it, in meters?', 514, 'm', 'Norwegian Water Resources and Energy Directorate'),
+  q('geo-105', G, 2, 'How high are Ireland’s Cliffs of Moher at their highest point, in meters?', 214, 'm', 'Cliffs of Moher Visitor Experience'),
+  q('geo-106', G, 2, 'How long is Iceland’s Ring Road (Route 1), in kilometers?', 1322, 'km', 'Icelandic Road and Coastal Administration'),
+  q('geo-107', G, 2, 'How long is the Grand Canyon, measured along the Colorado River, in kilometers?', 446, 'km', 'U.S. National Park Service'),
+  q('geo-108', G, 2, 'Roughly how many kilometers does Australia’s Great Barrier Reef stretch along the coast?', 2300, 'km', 'Great Barrier Reef Marine Park Authority'),
+  q('geo-109', G, 3, 'How many official languages does South Africa have?', 12, 'languages', 'Constitution of South Africa (18th Amendment, 2023)', { reference: '2023' }),
+  q('geo-110', G, 3, 'How many districts (Bezirke) is Vienna divided into?', 23, 'districts', 'City of Vienna'),
+  q('geo-111', G, 3, 'How many regions is Chile divided into?', 16, 'regions', 'Government of Chile', { reference: '2018' }),
+  q('geo-112', G, 3, 'How many states does Malaysia have?', 13, 'states', 'Constitution of Malaysia'),
+  q('geo-113', G, 3, 'How many cantons is Luxembourg divided into?', 12, 'cantons', 'Government of Luxembourg'),
+  q('geo-114', G, 2, 'How tall are Kuala Lumpur’s Petronas Towers, rounded to the nearest meter?', 452, 'm', 'Council on Tall Buildings and Urban Habitat'),
+  q('geo-115', G, 2, 'How tall is Taipei 101, in meters?', 508, 'm', 'Council on Tall Buildings and Urban Habitat'),
+  q('geo-116', G, 3, 'How long is the steel arch of the Sydney Harbour Bridge, in meters?', 503, 'm', 'Transport for NSW'),
+  q('geo-117', G, 3, 'How long is the central span of Japan’s Akashi Kaikyō Bridge, in meters?', 1991, 'm', 'Honshu-Shikoku Bridge Expressway Company'),
+  q('geo-118', G, 2, 'How long is the River Thames, in kilometers?', 346, 'km', 'UK Environment Agency'),
+  q('geo-119', G, 2, 'How long is the Seine, in kilometers?', 777, 'km', 'Encyclopaedia Britannica'),
+
+  // ───────────────────────── GENERAL KNOWLEDGE ─────────────────────────
+  q('gen-039', K, 2, 'How many liters of water fill an Olympic pool built to the minimum size of 50 m × 25 m × 2 m?', 2500000, 'L', 'World Aquatics Facilities Rules'),
+  q('gen-040', K, 3, 'How many tonnes does the Eiffel Tower’s iron structure weigh?', 7300, 't', 'Société d’Exploitation de la Tour Eiffel'),
+  q('gen-041', K, 3, 'How many tonnes of paint are used each time the Eiffel Tower is repainted?', 60, 't', 'Société d’Exploitation de la Tour Eiffel'),
+  q('gen-042', K, 3, 'How many steps lead from the lobby of the Empire State Building to its 86th floor?', 1576, 'steps', 'Empire State Realty Trust'),
+  q('gen-043', K, 2, 'How tall is the Empire State Building, including its antenna, in meters?', 443, 'm', 'Empire State Realty Trust'),
+  q('gen-044', K, 3, 'How many windows does the Empire State Building have?', 6514, 'windows', 'Empire State Realty Trust'),
+  q('gen-045', K, 2, 'How long is the long side of an A4 sheet of paper, in millimeters?', 297, 'mm', 'ISO 216'),
+  q('gen-046', K, 3, 'How wide is a standard bank card, in millimeters?', 85.6, 'mm', 'ISO/IEC 7810 (ID-1)', { decimals: 1 }),
+  q('gen-047', K, 3, 'How much does a 1 euro coin weigh, in grams?', 7.5, 'g', 'European Central Bank', { decimals: 1 }),
+  q('gen-048', K, 3, 'What is the diameter of a 2 euro coin, in millimeters?', 25.75, 'mm', 'European Central Bank', { decimals: 2 }),
+  q('gen-049', K, 2, 'How many rooms does Buckingham Palace have?', 775, 'rooms', 'Royal Collection Trust'),
+  q('gen-050', K, 2, 'How many rooms does the Palace of Versailles have?', 2300, 'rooms', 'Château de Versailles'),
+  q('gen-051', K, 2, 'How many floors does the Burj Khalifa have above ground?', 163, 'floors', 'Emaar Properties'),
+  q('gen-052', K, 3, 'How many tonnes does the Great Bell inside London’s Elizabeth Tower (“Big Ben”) weigh?', 13.7, 't', 'UK Parliament', { decimals: 1 }),
+  q('gen-053', K, 3, 'How many individual steel wires are bundled into each main cable of the Golden Gate Bridge?', 27572, 'wires', 'Golden Gate Bridge, Highway and Transportation District'),
+  q('gen-054', K, 3, 'In chess, how many different positions can exist after White and Black have each made their first move?', 400, 'positions', 'Combinatorics of chess (20 × 20)'),
+  q('gen-055', K, 3, 'How many country codes are assigned in the ISO 3166-1 standard?', 249, 'codes', 'International Organization for Standardization', { reference: '2025' }),
+  q('gen-056', K, 3, 'How many languages are listed in the Eighth Schedule of India’s Constitution?', 22, 'languages', 'Constitution of India'),
+  q('gen-057', K, 2, 'How many letters are in “pneumonoultramicroscopicsilicovolcanoconiosis”, the longest word in major English dictionaries?', 45, 'letters', 'Oxford English Dictionary'),
+  q('gen-058', K, 2, 'How tall is the Christ the Redeemer statue in Rio de Janeiro, not counting its pedestal, in meters?', 30, 'm', 'Santuário Cristo Redentor'),
+  q('gen-059', K, 2, 'How tall is the Statue of Liberty from the ground to the tip of the torch, in meters?', 93, 'm', 'U.S. National Park Service'),
+  q('gen-060', K, 3, 'How much does a U.S. penny minted today weigh, in grams?', 2.5, 'g', 'United States Mint', { decimals: 1 }),
+  q('gen-061', K, 2, 'How many meters are in one nautical mile?', 1852, 'm', 'International Hydrographic Organization'),
+  q('gen-062', K, 3, 'How many liters are in one barrel of oil, rounded to the nearest liter?', 159, 'L', 'U.S. Energy Information Administration'),
+  q('gen-063', K, 2, 'How many kilometers north or south do you travel for one degree of latitude, rounded?', 111, 'km', 'NOAA National Geodetic Survey'),
+
+  // ─────────────────────────────── HISTORY ───────────────────────────────
+  q('his-028', H, 2, 'In what year did Ray Tomlinson send the first networked email?', 1971, 'year', 'Raytheon BBN Technologies', Y25),
+  q('his-029', H, 2, 'In what year did the London Underground, the world’s first underground railway, open?', 1863, 'year', 'Transport for London', Y25),
+  q('his-030', H, 3, 'In what year did women first compete in the modern Olympic Games?', 1900, 'year', 'International Olympic Committee', Y25),
+  q('his-031', H, 2, 'In what year did the Great Fire of London destroy much of the city?', 1666, 'year', 'Museum of London', Y40),
+  q('his-032', H, 2, 'In what year was the Statue of Liberty dedicated?', 1886, 'year', 'U.S. National Park Service', Y25),
+  q('his-033', H, 3, 'In what year did New York’s Brooklyn Bridge open?', 1883, 'year', 'NYC Department of Transportation', Y25),
+  q('his-034', H, 2, 'In what year did San Francisco’s Golden Gate Bridge open?', 1937, 'year', 'Golden Gate Bridge, Highway and Transportation District', Y25),
+  q('his-035', H, 2, 'In what year did the Sydney Opera House open?', 1973, 'year', 'Sydney Opera House Trust', Y25),
+  q('his-036', H, 3, 'According to tradition, in what year was Rome founded? (Use a negative number for BC.)', -753, 'year', 'Encyclopaedia Britannica (Varronian chronology)', Y100),
+  q('his-037', H, 3, 'In what year did construction of Notre-Dame de Paris begin?', 1163, 'year', 'Cathédrale Notre-Dame de Paris', Y60),
+  q('his-038', H, 3, 'In what year did Hiram Bingham bring Machu Picchu to international attention?', 1911, 'year', 'UNESCO World Heritage Centre', Y25),
+  q('his-039', H, 2, 'In what year did Alexander Graham Bell make the first telephone call?', 1876, 'year', 'Library of Congress', Y25),
+  q('his-040', H, 2, 'In what year was the Berlin Wall built?', 1961, 'year', 'Berlin Wall Foundation', Y25),
+  q('his-041', H, 3, 'In what year were the first Nobel Prizes awarded?', 1901, 'year', 'Nobel Foundation', Y25),
+  q('his-042', H, 3, 'In what year did New Zealand become the first self-governing country to give women the vote?', 1893, 'year', 'New Zealand Ministry for Culture and Heritage', Y25),
+  q('his-043', H, 3, 'In what year did construction of Barcelona’s Sagrada Família begin?', 1882, 'year', 'Basílica de la Sagrada Família', Y25),
+  q('his-044', H, 3, 'How many passengers sailed to America on the Mayflower in 1620?', 102, 'passengers', 'Plimoth Patuxet Museums'),
+  q('his-045', H, 2, 'How many lifeboats did the Titanic carry?', 20, 'lifeboats', 'Encyclopaedia Britannica'),
+  q('his-046', H, 3, 'How many days did the Siege of Leningrad last?', 872, 'days', 'Encyclopaedia Britannica'),
+  q('his-047', H, 2, 'In what year AD did the eruption of Mount Vesuvius bury Pompeii?', 79, 'year', 'Encyclopaedia Britannica', Y100),
+  q('his-048', H, 2, 'In what year was Julius Caesar assassinated? (Use a negative number for BC.)', -44, 'year', 'Encyclopaedia Britannica', Y100),
+  q('his-049', H, 3, 'In what year was the last Western Roman emperor deposed?', 476, 'year', 'Encyclopaedia Britannica', Y100),
+  q('his-050', H, 3, 'In what year did Constantinople fall to the Ottoman Empire?', 1453, 'year', 'Encyclopaedia Britannica', Y60),
+  q('his-051', H, 3, 'In what year did the Suez Canal open?', 1869, 'year', 'Suez Canal Authority', Y25),
+  q('his-052', H, 2, 'In what year did the Panama Canal open?', 1914, 'year', 'Panama Canal Authority', Y25),
+  q('his-053', H, 2, 'In what year was the Eiffel Tower completed?', 1889, 'year', 'Société d’Exploitation de la Tour Eiffel', Y25),
+  q('his-054', H, 2, 'For how many years did the Berlin Wall stand?', 28, 'years', 'Berlin Wall Foundation (1961–1989)'),
+  q('his-055', H, 2, 'How long was Hadrian’s Wall, coast to coast, in kilometers?', 117, 'km', 'English Heritage'),
+  q('his-056', H, 3, 'In what year did the Black Death reach Europe?', 1347, 'year', 'Encyclopaedia Britannica', Y60),
+  q('his-057', H, 3, 'In what year was the Peace of Westphalia signed, ending the Thirty Years’ War?', 1648, 'year', 'Encyclopaedia Britannica', Y40),
+  q('his-058', H, 2, 'In what year did Napoleon Bonaparte die?', 1821, 'year', 'Fondation Napoléon', Y25),
+  q('his-059', H, 3, 'In what year was the Rosetta Stone discovered?', 1799, 'year', 'The British Museum', Y40),
+  q('his-060', H, 3, 'In what year did formal excavations of Pompeii begin?', 1748, 'year', 'Archaeological Park of Pompeii', Y40),
+
+  // ─────────────────────────────── SCIENCE ───────────────────────────────
+  q('sci-028', S, 2, 'What is Earth’s escape velocity, in kilometers per second?', 11.2, 'km/s', 'NASA', { decimals: 1 }),
+  q('sci-029', S, 3, 'What is Jupiter’s equatorial diameter, in kilometers?', 142984, 'km', 'NASA Jupiter Fact Sheet'),
+  q('sci-030', S, 2, 'What is the Moon’s mean diameter, rounded to the nearest kilometer?', 3475, 'km', 'NASA Moon Fact Sheet'),
+  q('sci-031', S, 2, 'How many trillion kilometers is one light-year?', 9.46, 'trillion km', 'International Astronomical Union', { decimals: 2 }),
+  q('sci-032', S, 3, 'How many Earth days does Venus take to rotate once on its axis?', 243, 'days', 'NASA'),
+  q('sci-033', S, 3, 'What is the average surface temperature on Venus, in °C?', 464, '°C', 'NASA'),
+  q('sci-034', S, 2, 'At what temperature does liquid nitrogen boil, rounded to the nearest °C?', -196, '°C', 'NIST Chemistry WebBook'),
+  q('sci-035', S, 3, 'What is the melting point of tungsten, the metal with the highest melting point, in °C?', 3422, '°C', 'CRC Handbook of Chemistry and Physics'),
+  q('sci-036', S, 3, 'What is the density of gold, in grams per cubic centimeter?', 19.3, 'g/cm³', 'CRC Handbook of Chemistry and Physics', { decimals: 1 }),
+  q('sci-037', S, 2, 'For how many days does a human red blood cell typically circulate?', 120, 'days', 'U.S. National Library of Medicine'),
+  q('sci-038', S, 3, 'What is Earth’s average density, in grams per cubic centimeter?', 5.51, 'g/cm³', 'NASA Earth Fact Sheet', { decimals: 2 }),
+  q('sci-039', S, 2, 'What is Earth’s axial tilt, in degrees?', 23.44, '°', 'IERS / NASA', { decimals: 2 }),
+  q('sci-040', S, 2, 'How old is the Earth, in billions of years?', 4.54, 'billion years', 'U.S. Geological Survey', { decimals: 2 }),
+  q('sci-041', S, 2, 'What is the highest air temperature ever officially recorded on Earth, in °C?', 56.7, '°C', 'World Meteorological Organization (Death Valley, 1913)', { decimals: 1 }),
+  q('sci-042', S, 2, 'What is the lowest air temperature ever officially recorded on Earth, in °C?', -89.2, '°C', 'World Meteorological Organization (Vostok, 1983)', { decimals: 1 }),
+  q('sci-043', S, 3, 'What is the fastest wind gust ever recorded (not in a tornado), in km/h?', 408, 'km/h', 'World Meteorological Organization (Barrow Island, 1996)'),
+  q('sci-044', S, 3, 'How deep is the Kola Superdeep Borehole, the deepest hole ever drilled, in meters?', 12262, 'm', 'Encyclopaedia Britannica'),
+  q('sci-045', S, 2, 'In what year did Alexander Fleming discover penicillin?', 1928, 'year', 'Nobel Foundation', Y25),
+  q('sci-046', S, 3, 'In what year was the first human heart transplant performed?', 1967, 'year', 'Groote Schuur Hospital, Cape Town', Y25),
+  q('sci-047', S, 3, 'How many seconds does light take to travel from the Moon to Earth, on average?', 1.28, 'seconds', 'NASA (384,400 km ÷ speed of light)', { decimals: 2 }),
+  q('sci-048', S, 3, 'How fast does Earth orbit the Sun, in kilometers per second?', 29.78, 'km/s', 'NASA Earth Fact Sheet', { decimals: 2 }),
+  q('sci-049', S, 2, 'Roughly how many Earths would fit inside the Sun by volume?', 1300000, 'Earths', 'NASA'),
+
+  // ─────────────────────────── NATURE & ANIMALS ──────────────────────────
+  q('nat-021', N, 2, 'What is the fastest recorded diving speed of a peregrine falcon, in km/h?', 389, 'km/h', 'Guinness World Records'),
+  q('nat-022', N, 3, 'On average, how many kilometers does an Arctic tern fly on its yearly round-trip migration?', 70900, 'km', 'Egevang et al., PNAS (2010)'),
+  q('nat-023', N, 3, 'What is the trunk volume of General Sherman, the world’s largest tree by volume, in cubic meters?', 1487, 'm³', 'U.S. National Park Service'),
+  q('nat-024', N, 2, 'How tall is the General Sherman giant sequoia, rounded to the nearest meter?', 84, 'm', 'U.S. National Park Service'),
+  q('nat-025', N, 2, 'How many centimeters can the fastest-growing bamboo grow in a single day?', 91, 'cm', 'Guinness World Records'),
+  q('nat-026', N, 3, 'How many muscles control each of a cat’s ears?', 32, 'muscles', 'Cornell Feline Health Center'),
+  q('nat-027', N, 3, 'A 2015 study estimated how many trees grow on Earth. How many trillion trees?', 3.04, 'trillion', 'Crowther et al., Nature (2015)', { decimals: 2 }),
+  q('nat-028', N, 3, 'How many bones are in a horse’s skeleton?', 205, 'bones', 'American Association of Equine Practitioners'),
+  q('nat-029', N, 2, 'How many species belong to the big-cat genus Panthera?', 5, 'species', 'IUCN Cat Specialist Group'),
+  q('nat-030', N, 3, 'What is the deepest dive recorded for an emperor penguin, in meters?', 564, 'm', 'Wienecke et al., Polar Biology (2007)'),
+  q('nat-031', N, 3, 'Scientists estimated the age of one bowhead whale at how many years — the oldest known mammal?', 211, 'years', 'George et al., Canadian Journal of Zoology (1999)'),
+
+  // ─────────────────────────────── SPORTS ────────────────────────────────
+  q('spo-018', SP, 3, 'What was the official attendance at the 1950 World Cup final match at the Maracanã?', 173850, 'spectators', 'FIFA'),
+  q('spo-019', SP, 2, 'How much does a men’s Olympic shot put weigh, in kilograms?', 7.26, 'kg', 'World Athletics', { decimals: 2 }),
+  q('spo-020', SP, 3, 'What is the men’s javelin world record, set by Jan Železný in 1996, in meters?', 98.48, 'm', 'World Athletics', { decimals: 2, reference: '2025' }),
+  q('spo-021', SP, 2, 'What is the men’s long jump world record, set by Mike Powell in 1991, in meters?', 8.95, 'm', 'World Athletics', { decimals: 2, reference: '2025' }),
+  q('spo-022', SP, 2, 'What is the men’s high jump world record, set by Javier Sotomayor in 1993, in meters?', 2.45, 'm', 'World Athletics', { decimals: 2, reference: '2025' }),
+  q('spo-023', SP, 2, 'What is the women’s 100 m world record, set by Florence Griffith-Joyner in 1988, in seconds?', 10.49, 's', 'World Athletics', { decimals: 2, scale: 2, reference: '2025' }),
+  q('spo-024', SP, 2, 'How long is a cricket pitch, in meters?', 20.12, 'm', 'MCC Laws of Cricket (22 yards)', { decimals: 2 }),
+  q('spo-025', SP, 3, 'How high is a tennis net at its center, in centimeters?', 91.4, 'cm', 'ITF Rules of Tennis', { decimals: 1 }),
+  q('spo-026', SP, 3, 'What is the diameter of a golf hole, in millimeters?', 108, 'mm', 'The R&A Rules of Golf'),
+  q('spo-027', SP, 3, 'How many grams of gold must an Olympic gold medal contain at minimum?', 6, 'g', 'International Olympic Committee'),
+  q('spo-028', SP, 3, 'What is the maximum allowed weight of a golf ball, in grams?', 45.93, 'g', 'The R&A Rules of Golf', { decimals: 2 }),
+  q('spo-029', SP, 3, 'How long is a ten-pin bowling lane from the foul line to the head pin, in meters?', 18.29, 'm', 'United States Bowling Congress (60 ft)', { decimals: 2 }),
+
+  // ──────────────────────── BUSINESS & ECONOMICS ─────────────────────────
+  q('biz-016', B, 3, 'How many tonnes of gold had humans mined throughout history by the end of 2022?', 212582, 't', 'World Gold Council (above-ground stocks)', { reference: 'end of 2022' }),
+  q('biz-017', B, 3, 'In what year was the Diners Club card, the first multipurpose charge card, introduced?', 1950, 'year', 'Diners Club International', Y25),
+  q('biz-018', B, 3, 'In what year was a barcode first scanned at a supermarket checkout?', 1974, 'year', 'GS1', Y25),
+  q('biz-019', B, 3, 'In what year did the world’s first cash machine (ATM) open in London?', 1967, 'year', 'Barclays', Y25),
+  q('biz-020', B, 3, 'How many grams are in one troy ounce, the unit used for gold?', 31.1, 'g', 'NIST Handbook 44', { decimals: 1 }),
+  q('biz-021', B, 3, 'Roughly how many troy ounces of gold are in a standard London Good Delivery gold bar?', 400, 'troy oz', 'London Bullion Market Association'),
+  q('biz-022', B, 3, 'In what year did the Amsterdam Stock Exchange, often called the first modern stock exchange, begin trading?', 1602, 'year', 'Euronext', Y40),
+  q('biz-023', B, 2, 'In what year was Coca-Cola first sold?', 1886, 'year', 'The Coca-Cola Company', Y25),
+  q('biz-024', B, 2, 'In what year was IKEA founded?', 1943, 'year', 'Inter IKEA Systems', Y25),
+  q('biz-025', B, 3, 'Nintendo started out making playing cards. In what year was it founded?', 1889, 'year', 'Nintendo Co., Ltd.', Y25),
+  q('biz-026', B, 2, 'In what year was LEGO founded?', 1932, 'year', 'The LEGO Group', Y25),
+  q('biz-027', B, 3, 'In what year was the New York Stock Exchange founded with the Buttonwood Agreement?', 1792, 'year', 'NYSE', Y40),
+  q('biz-028', B, 2, 'In what year did the McDonald brothers open their first restaurant?', 1940, 'year', 'McDonald’s Corporation', Y25),
+  q('biz-029', B, 3, 'In what year was Toyota Motor Corporation founded?', 1937, 'year', 'Toyota Motor Corporation', Y25),
+  q('biz-030', B, 2, 'How much does a U.S. dollar bill weigh, in grams?', 1, 'g', 'U.S. Bureau of Engraving and Printing', { scale: 1 }),
+  q('biz-031', B, 3, 'In what year did Stockholms Banco issue Europe’s first banknotes?', 1661, 'year', 'Sveriges Riksbank', Y40),
+  q('biz-032', B, 3, 'How long is a U.S. dollar bill, in millimeters?', 156, 'mm', 'U.S. Bureau of Engraving and Printing'),
+
+  // ──────────────────────────── ENTERTAINMENT ────────────────────────────
+  q('ent-014', E, 2, 'How tall is the Mona Lisa painting, in centimeters?', 77, 'cm', 'Musée du Louvre'),
+  q('ent-015', E, 2, 'In what year was Disney’s Snow White and the Seven Dwarfs released?', 1937, 'year', 'The Walt Disney Company', Y25),
+  q('ent-016', E, 3, 'In what year was the first Academy Awards ceremony held?', 1929, 'year', 'Academy of Motion Picture Arts and Sciences', Y25),
+  q('ent-017', E, 2, 'How many squares are on a Scrabble board?', 225, 'squares', 'Scrabble official rules (15 × 15)'),
+  q('ent-018', E, 3, 'How many tiles are in a standard Chinese mahjong set?', 144, 'tiles', 'Encyclopaedia Britannica'),
+  q('ent-019', E, 2, 'How tall is Michelangelo’s statue of David, in centimeters?', 517, 'cm', 'Galleria dell’Accademia, Florence'),
+  q('ent-020', E, 3, 'How tall is each letter of the Hollywood Sign, in meters?', 13.7, 'm', 'Hollywood Sign Trust (45 ft)', { decimals: 1 }),
+  q('ent-021', E, 3, 'How many seats does London’s Royal Albert Hall have?', 5272, 'seats', 'Royal Albert Hall'),
+  q('ent-022', E, 2, 'In what year did Alexey Pajitnov create Tetris?', 1984, 'year', 'The Tetris Company', Y25),
+  q('ent-023', E, 2, 'How many official (Eon Productions) James Bond films have been released?', 25, 'films', 'Eon Productions', { reference: '2025' }),
+  q('ent-024', E, 3, 'In what year did MTV launch?', 1981, 'year', 'Paramount Global', Y25),
+  q('ent-025', E, 3, 'In what year was the Mona Lisa stolen from the Louvre?', 1911, 'year', 'Musée du Louvre', Y25),
+  q('ent-026', E, 3, 'In what year did Parker Brothers first publish Monopoly?', 1935, 'year', 'Hasbro', Y25),
+  q('ent-027', E, 3, 'How many competitive Academy Awards did Walt Disney win?', 22, 'Oscars', 'The Walt Disney Family Museum'),
+];
+
+export const QUESTIONS: Question[] = [...LEGACY.map((x) => (RETIRED.has(x.id) ? { ...x, active: false } : x)), ...ADDED];

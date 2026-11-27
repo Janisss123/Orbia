@@ -1,4 +1,4 @@
-import { SCORING_VERSIONS } from '@core/scoring.ts';
+import { CURRENT_SCORING_VERSION, SCORING_VERSIONS } from '@core/scoring.ts';
 import { hashUnit } from '@core/hash.ts';
 import type { ResultCategory } from '@core/types.ts';
 
@@ -21,8 +21,8 @@ export const LANDING_BANDS: Record<ResultCategory, [number, number]> = {
   completely_wrong: [1.22, 1.58],
 };
 
-export function landingRadius(result: ResultCategory, error: number, key: string, version = 'v1'): number {
-  const t = SCORING_VERSIONS[version] ?? SCORING_VERSIONS.v1;
+export function landingRadius(result: ResultCategory, error: number, key: string, version = CURRENT_SCORING_VERSION): number {
+  const t = SCORING_VERSIONS[version] ?? SCORING_VERSIONS[CURRENT_SCORING_VERSION];
   const lerp = (band: [number, number], f: number) => band[0] + (band[1] - band[0]) * Math.min(1, Math.max(0, f));
   switch (result) {
     case 'bullseye':
@@ -63,7 +63,7 @@ export interface Landing {
 export function landingFor(
   shot: { result: ResultCategory; error: number; questionId: string; index: number },
   date: string,
-  version = 'v1',
+  version = CURRENT_SCORING_VERSION,
 ): Landing {
   const key = `${date}|${shot.questionId}`;
   const r = landingRadius(shot.result, shot.error, key, version);
