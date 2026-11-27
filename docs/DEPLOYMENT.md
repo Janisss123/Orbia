@@ -169,3 +169,11 @@ npm run dev
 ```
 
 Without these variables, `npm run dev` runs in **local mode**, which needs no backend.
+
+## Temporary preview (no domain, no backend)
+
+`npm run build:preview` produces `dist-preview/orbia.html` (an HTML fragment)
+plus `dist-preview/assets/`. That build runs in local mode, uses relative asset
+URLs and in-memory routing, so it can be hosted under any sub-path (e.g. as a
+claude.ai page) without touching your domain. Progress is stored on the device
+and there is no global leaderboard.

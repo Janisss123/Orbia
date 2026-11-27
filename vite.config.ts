@@ -8,7 +8,11 @@ export default defineConfig(({ mode }) => {
   // Local mode = no Supabase project configured at build time. The local adapter
   // (and the bundled question pool it needs) is compiled out of backend builds.
   const localMode = !env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY;
+  // Embedded preview build (npm run build:preview): relative asset URLs so it
+  // can be hosted under any sub-path, and in-memory routing.
+  const embedded = env.VITE_ROUTER === 'memory';
   return {
+    base: embedded ? './' : '/',
     plugins: [react()],
     define: {
       __LOCAL_MODE__: JSON.stringify(localMode),
@@ -23,6 +27,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2020',
       sourcemap: false,
+      outDir: embedded ? 'dist-preview' : 'dist',
+      copyPublicDir: !embedded,
       chunkSizeWarningLimit: 1600,
       // keep fonts as files: cacheable, and compatible with a strict font-src CSP
       assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),

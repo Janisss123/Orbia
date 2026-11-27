@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "ORBIA — How close can you get? A daily pixel-art estimation game.",
+  "description": "ORBIA \u2014 How close can you get? A daily pixel-art estimation game.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/check-bundle.mjs",
@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:generate": "vite-node scripts/generate-seed.ts",
-    "questions:validate": "vite-node scripts/validate-questions.ts"
+    "questions:validate": "vite-node scripts/validate-questions.ts",
+    "build:preview": "node scripts/build-preview.mjs"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "5.2.5",
