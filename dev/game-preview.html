@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ORBIA game preview (dev only)</title>
+<style>body{background:#f3ead8;margin:0;padding:0} #g{width:960px;height:640px}</style></head>
+<body><div id="g"></div>
+<script type="module">
+import { ArcheryGame } from '/src/game/ArcheryGame.ts';
+const g = await ArcheryGame.create(document.getElementById('g'), { date: '2026-12-01', scoringVersion: 'v1', reducedMotion: false });
+window.game = g;
+const shots = [
+  { index: 0, questionId: 'geo-001', result: 'far_away', error: 0.3 },
+  { index: 1, questionId: 'geo-002', result: 'close', error: 0.1 },
+  { index: 2, questionId: 'geo-003', result: 'extremely_close', error: 0.02 },
+  { index: 3, questionId: 'geo-004', result: 'completely_wrong', error: 2 },
+  { index: 4, questionId: 'geo-005', result: 'far_away', error: 0.2 },
+  { index: 5, questionId: 'geo-006', result: 'completely_wrong', error: 0.9 },
+  { index: 6, questionId: 'geo-007', result: 'bullseye', error: 0 },
+];
+window.run = async (i, fast) => g.shoot(shots[i], { fast, onImpact: () => console.log('impact', i) });
+window.restore = (n) => g.restore(shots.slice(0, n));
+window.ready = true;
+</script></body></html>

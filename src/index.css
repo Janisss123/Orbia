@@ -1,0 +1,162 @@
+@import '@fontsource/pixelify-sans/400.css';
+@import '@fontsource/pixelify-sans/500.css';
+@import '@fontsource/pixelify-sans/600.css';
+@import '@fontsource/pixelify-sans/700.css';
+@import '@fontsource/silkscreen/400.css';
+@import '@fontsource/silkscreen/700.css';
+
+/* Pixelify Sans draws "5" like "S". In a numbers game every digit must be
+   unambiguous, so digits (and % sign) come from Silkscreen everywhere. */
+@font-face {
+  font-family: 'Orbia Digits';
+  src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
+  font-weight: 400 500;
+  font-display: swap;
+  unicode-range: U+0025, U+0030-0039;
+}
+@font-face {
+  font-family: 'Orbia Digits';
+  src: url('@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+0025, U+0030-0039;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --ink: #271f35;
+    --paper: #f3ead8;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-paper font-display text-ink antialiased;
+    /* Pixelify Sans ships broken fi/fl ligatures */
+    font-variant-ligatures: none;
+    font-feature-settings: 'liga' 0, 'clig' 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    /* subtle woven-paper pixel texture */
+    background-image:
+      radial-gradient(rgba(39, 31, 53, 0.06) 1px, transparent 1px),
+      radial-gradient(rgba(201, 138, 28, 0.05) 1px, transparent 1px);
+    background-size: 8px 8px, 8px 8px;
+    background-position: 0 0, 4px 4px;
+  }
+  ::selection {
+    background: #ab8ff3;
+    color: #271f35;
+  }
+  input,
+  button,
+  textarea,
+  select {
+    font-variant-ligatures: none;
+    font-feature-settings: 'liga' 0, 'clig' 0;
+  }
+  :focus-visible {
+    outline: 3px solid #7f5ae0;
+    outline-offset: 2px;
+  }
+  canvas.pixel,
+  .pixel canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+}
+
+@layer components {
+  /* Notched pixel panel with a hard offset shadow. */
+  .panel {
+    @apply relative bg-cream;
+    border: 3px solid var(--ink);
+    box-shadow: 4px 4px 0 0 rgba(39, 31, 53, 0.9);
+  }
+  .panel-flat {
+    @apply relative bg-cream;
+    border: 3px solid var(--ink);
+  }
+  .label {
+    @apply font-label uppercase tracking-wider text-[11px] leading-none;
+  }
+  .btn {
+    @apply relative inline-flex select-none items-center justify-center gap-2 font-display font-semibold uppercase tracking-wide transition-transform duration-75;
+    border: 3px solid var(--ink);
+    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.35), 0 4px 0 0 var(--ink);
+    touch-action: manipulation;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: inset -3px -4px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.35), 0 5px 0 0 var(--ink);
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: inset -3px -2px 0 0 rgba(0, 0, 0, 0.22), inset 3px 3px 0 0 rgba(255, 255, 255, 0.3), 0 0 0 0 var(--ink);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+  .btn-gold {
+    @apply bg-gold text-ink;
+    background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+    background-size: 250% 100%;
+    animation: shimmer 3.5s linear infinite;
+  }
+  .btn-purple {
+    @apply bg-orchid text-cream;
+  }
+  .btn-cream {
+    @apply bg-cream text-ink;
+  }
+  .btn-ink {
+    @apply bg-ink text-cream;
+  }
+  .icon-btn {
+    @apply inline-flex h-10 w-10 items-center justify-center bg-cream text-ink transition-transform;
+    border: 3px solid var(--ink);
+    box-shadow: 0 3px 0 0 var(--ink);
+  }
+  .icon-btn:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2 py-1 font-label text-[10px] uppercase leading-none tracking-wider;
+    border: 2px solid var(--ink);
+  }
+  .input-pixel {
+    @apply w-full bg-white px-3 font-display text-ink placeholder:text-ink-mute;
+    border: 3px solid var(--ink);
+    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.12);
+  }
+  .input-pixel:focus {
+    outline: none;
+    box-shadow: inset 3px 3px 0 0 rgba(39, 31, 53, 0.12), 0 0 0 3px #ab8ff3;
+  }
+  .dotted-rule {
+    background-image: linear-gradient(to right, var(--ink) 50%, transparent 50%);
+    background-size: 6px 2px;
+    background-repeat: repeat-x;
+    height: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+  .btn-gold {
+    animation: none;
+  }
+}

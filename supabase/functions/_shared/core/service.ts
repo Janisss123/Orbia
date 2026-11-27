@@ -257,6 +257,7 @@ export class GameService {
       counts,
       comparison,
       completedAt: attempt.completedAt,
+      scoringVersion: attempt.scoringVersion,
     };
   }
 

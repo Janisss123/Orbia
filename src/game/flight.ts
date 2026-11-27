@@ -1,0 +1,34 @@
+import { ARROW_W, BOW_GRIP, BOW_POS, BOW_TIPS } from '@/art/sprites';
+
+export const DRAW_PULL = 13;
+export const TOP_TIP = { x: BOW_POS.x + BOW_TIPS.top.x, y: BOW_POS.y + BOW_TIPS.top.y };
+export const BOTTOM_TIP = { x: BOW_POS.x + BOW_TIPS.bottom.x, y: BOW_POS.y + BOW_TIPS.bottom.y };
+export const STRING_REST_X = Math.round((TOP_TIP.x + BOTTOM_TIP.x) / 2);
+export const NOCK_Y = BOW_POS.y + BOW_GRIP.y;
+
+/** Quadratic arc from the drawn arrow tip to a target point (scene pixels). */
+export function flightPath(tx: number, ty: number) {
+  const sx = STRING_REST_X - DRAW_PULL + ARROW_W;
+  const sy = NOCK_Y;
+  const dist = Math.hypot(tx - sx, ty - sy);
+  const arc = 10 + dist * 0.14;
+  const cx = (sx + tx) / 2;
+  const cy = Math.min(sy, ty) - arc;
+  return {
+    dist,
+    point: (t: number) => ({
+      x: (1 - t) ** 2 * sx + 2 * (1 - t) * t * cx + t * t * tx,
+      y: (1 - t) ** 2 * sy + 2 * (1 - t) * t * cy + t * t * ty,
+    }),
+    derivative: (t: number) => ({
+      x: 2 * (1 - t) * (cx - sx) + 2 * t * (tx - cx),
+      y: 2 * (1 - t) * (cy - sy) + 2 * t * (ty - cy),
+    }),
+  };
+}
+
+/** Angle an arrow has when it arrives at (tx, ty). */
+export function arrivalAngle(tx: number, ty: number): number {
+  const d = flightPath(tx, ty).derivative(1);
+  return Math.atan2(d.y, d.x);
+}

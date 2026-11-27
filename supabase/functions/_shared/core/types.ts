@@ -155,6 +155,7 @@ export interface ResultsSummary {
   counts: Record<ResultCategory, number>;
   comparison: Comparison;
   completedAt: string | null;
+  scoringVersion: string;
 }
 
 export interface LeaderboardEntry {

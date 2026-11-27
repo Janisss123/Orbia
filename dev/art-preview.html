@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ORBIA art preview (dev only)</title>
+<style>body{background:#f3ead8;margin:0;padding:16px;font-family:sans-serif} canvas{image-rendering:pixelated;margin:6px;vertical-align:top}</style>
+</head><body><div id="out"></div>
+<script type="module">
+import { drawBackdrop, drawTarget, drawArrow, drawBow, drawCloud, drawBird, drawSparkle, drawGlow, TARGET, BOW_POS, drawArcher, ARCHER_HAND, BOW_GRIP } from '/src/art/sprites.ts';
+const out = document.getElementById('out');
+function show(r, scale, label) { const c = document.createElement('canvas'); c.width = r.w * scale; c.height = r.h * scale; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(r.canvas, 0, 0, c.width, c.height); out.appendChild(c); }
+const bg = drawBackdrop(); const t = drawTarget(TARGET.R); const b = drawBow(); const a = drawArrow();
+const ctx = bg.ctx; ctx.drawImage(t.canvas, Math.round(TARGET.x - t.w/2), Math.round(TARGET.y - t.h/2)); const ar = drawArcher(); ctx.drawImage(ar.canvas, BOW_POS.x + BOW_GRIP.x - ARCHER_HAND.x, BOW_POS.y + BOW_GRIP.y - ARCHER_HAND.y); ctx.drawImage(b.canvas, BOW_POS.x, BOW_POS.y); ctx.drawImage(a.canvas, BOW_POS.x+6, BOW_POS.y+22);
+ctx.drawImage(drawCloud(40,14,1).canvas, 90, 12); ctx.drawImage(drawBird(0).canvas, 120, 30);
+show(bg, 4); out.appendChild(document.createElement('br'));
+show(drawTarget(44), 6); show(b, 8); show(drawArcher(), 8); show(a, 10); show(drawSparkle(), 10); show(drawGlow(12,'#ffe58f'), 6);
+</script></body></html>
