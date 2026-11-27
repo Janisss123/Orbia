@@ -34,6 +34,7 @@ export default {
         blink: { '0%,100%': { opacity: '1' }, '50%': { opacity: '0.35' } },
         shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
         bob: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-3px)' } },
+        fadein: { '0%': { opacity: '0', transform: 'translateY(4px)' }, '100%': { opacity: '1', transform: 'none' } },
       },
       animation: {
         pop: 'pop 520ms cubic-bezier(.2,.9,.3,1.2) both',
@@ -41,6 +42,7 @@ export default {
         blink: 'blink 1.2s steps(2) infinite',
         shimmer: 'shimmer 3.5s linear infinite',
         bob: 'bob 2.4s ease-in-out infinite',
+        fadein: 'fadein 220ms ease-out both',
       },
     },
   },

@@ -43,7 +43,8 @@ export function landingAngle(key: string, index: number, hit = true): number {
   if (!hit) {
     // Misses land on the archer's side of the target (100°–260°, y pointing down),
     // so a missed arrow never appears to pass across the target face.
-    const f = (hashUnit(`a|${key}`) * 0.9 + index * 0.618034) % 1;
+    // one slot per question index, jittered within the slot, so misses never stack
+    const f = (index + 0.15 + hashUnit(`a|${key}`) * 0.7) / 7;
     return ((100 + f * 160) * Math.PI) / 180;
   }
   const golden = 2.399963229728653;

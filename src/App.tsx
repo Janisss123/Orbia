@@ -20,13 +20,15 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  const location = useLocation();
   return (
     <>
       <LocalModeBanner />
       <ScrollToTop />
       <ErrorBoundary>
       <Suspense fallback={<Spinner />}>
-        <Routes>
+        <div key={location.pathname} className="animate-fadein">
+        <Routes location={location}>
           <Route path="/" element={<Home />} />
           <Route path="/play" element={<Play />} />
           <Route path="/results" element={<Results />} />
@@ -37,6 +39,7 @@ export default function App() {
           {/* Freeplay is intentionally not routable until it ships. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </div>
       </Suspense>
       </ErrorBoundary>
     </>

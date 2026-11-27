@@ -168,7 +168,7 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 {!profile.isGuest && <NameEditor profile={profile} onSaved={(p) => setData(p)} />}
-                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-4">
                   {[
                     ['Streak', s.effectiveStreak, 'flame'],
                     ['Longest', s.longestStreak, 'flame'],
@@ -179,8 +179,8 @@ export default function ProfilePage() {
                     ['Avg / shot', s.averagePoints, 'arrow'],
                     ['Hit rate %', Math.round(s.hitRate * 100), 'arrow'],
                   ].map(([label, value]) => (
-                    <div key={label as string} className="border-2 border-ink bg-white/70 p-2.5">
-                      <div className="font-display text-2xl font-bold leading-none tabular-nums">
+                    <div key={label as string} className="min-w-0 border-2 border-ink bg-white/70 p-2.5">
+                      <div className="truncate font-display text-xl font-bold leading-none tabular-nums">
                         <CountUp value={value as number} duration={700} />
                       </div>
                       <div className="label mt-1.5 text-ink-soft">{label}</div>

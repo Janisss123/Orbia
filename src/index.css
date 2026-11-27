@@ -33,6 +33,7 @@
     --paper: #f3ead8;
   }
   html {
+    background-color: #f3ead8;
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
   }

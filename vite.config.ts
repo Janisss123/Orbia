@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
       target: 'es2020',
       sourcemap: false,
       chunkSizeWarningLimit: 1600,
+      // keep fonts as files: cacheable, and compatible with a strict font-src CSP
+      assetsInlineLimit: (file: string) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
       rollupOptions: {
         output: {
           manualChunks: {
