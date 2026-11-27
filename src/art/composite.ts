@@ -45,7 +45,8 @@ export interface ShotLite {
  */
 export function renderTargetBoard(shots: ShotLite[], date: string, version = 'v1', R = TARGET.R): Raster {
   const t = drawTarget(R);
-  const reach = Math.ceil(R * 1.66);
+  // room for misses (up to 1.58 R) plus the protruding arrow shaft
+  const reach = Math.ceil(R * 1.58 + ARROW_W - ARROW_HEAD + 2);
   const size = reach * 2 + 8;
   const r = raster(size, size);
   const cx = size / 2;
