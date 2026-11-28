@@ -87,6 +87,7 @@ function PlayRound({ onRestart }: { onRestart: () => void }) {
         return;
       }
       gameRef.current = game;
+      if (import.meta.env.DEV) (window as unknown as { __orbiaGame?: ArcheryGame }).__orbiaGame = game;
       setGameReady(true);
     });
     return () => {

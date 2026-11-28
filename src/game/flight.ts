@@ -1,4 +1,4 @@
-import { ARROW_W, BOW_GRIP, BOW_POS, BOW_TIPS } from '@/art/sprites';
+import { ARROW_W, BOW_GRIP, BOW_POS, BOW_TIPS, SCENE_H, SCENE_W, TARGET } from '@/art/sprites';
 
 export const DRAW_PULL = 13;
 export const TOP_TIP = { x: BOW_POS.x + BOW_TIPS.top.x, y: BOW_POS.y + BOW_TIPS.top.y };
@@ -31,4 +31,21 @@ export function flightPath(tx: number, ty: number) {
 export function arrivalAngle(tx: number, ty: number): number {
   const d = flightPath(tx, ty).derivative(1);
   return Math.atan2(d.y, d.x);
+}
+
+/** Camera zoom for the impact close-up: tight on hits, wide enough to see a miss. */
+export const IMPACT_ZOOM_HIT = 1.55;
+export const IMPACT_ZOOM_MISS = 1;
+
+/**
+ * Where the real target will sit on screen once the camera is zoomed onto it
+ * and clamped to the scene bounds. The first-person chase ends on exactly this
+ * framing so the cut to the impact close-up is seamless.
+ */
+export function impactFraming(zoom: number) {
+  const viewW = SCENE_W / zoom;
+  const viewH = SCENE_H / zoom;
+  const left = Math.min(Math.max(TARGET.x - viewW / 2, 0), SCENE_W - viewW);
+  const top = Math.min(Math.max(TARGET.y - viewH / 2, 0), SCENE_H - viewH);
+  return { x: (TARGET.x - left) * zoom, y: (TARGET.y - top) * zoom, r: TARGET.R * zoom, left, top };
 }

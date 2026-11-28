@@ -102,12 +102,19 @@ export const sfx = {
     noise(t, d, 0.05, 'bandpass', 300, 900, 6);
     tone(90, t, d, 'sawtooth', 0.012, 140);
   },
-  /** String release: a plucked twang plus a click. */
+  /** Camera push-in: a low rising swell. */
+  zoomIn() {
+    const t = now();
+    noise(t, 0.45, 0.06, 'bandpass', 180, 900, 2);
+    tone(70, t, 0.45, 'sine', 0.08, 140);
+  },
+  /** String release: a sharp thwip, a plucked twang and a click. */
   release() {
     const t = now();
-    tone(196, t, 0.28, 'triangle', 0.22, 110);
-    tone(392, t, 0.12, 'square', 0.04, 220);
-    noise(t, 0.05, 0.12, 'highpass', 2000, 1200);
+    noise(t, 0.06, 0.18, 'highpass', 4000, 1500);
+    tone(220, t, 0.3, 'triangle', 0.24, 98);
+    tone(440, t, 0.1, 'square', 0.05, 180);
+    tone(1200, t, 0.04, 'square', 0.03, 600);
   },
   whoosh(ms: number) {
     const t = now();
@@ -116,9 +123,11 @@ export const sfx = {
   impact(result: ResultCategory) {
     const t = now();
     if (result === 'completely_wrong') {
-      noise(t, 0.25, 0.14, 'lowpass', 600, 120);
-      tone(140, t, 0.3, 'triangle', 0.12, 60);
-      tone(220, t + 0.08, 0.35, 'square', 0.03, 110);
+      // a soft thud in the dirt, then a comedic slide-whistle "wahh"
+      noise(t, 0.2, 0.12, 'lowpass', 600, 120);
+      tone(120, t, 0.22, 'triangle', 0.1, 60);
+      tone(880, t + 0.12, 0.55, 'sine', 0.07, 180);
+      tone(440, t + 0.12, 0.55, 'triangle', 0.035, 110);
       return;
     }
     // the thunk into straw
@@ -130,6 +139,8 @@ export const sfx = {
       far_away: [440],
     };
     if (result === 'bullseye') {
+      tone(60, t, 0.5, 'sine', 0.35, 35); // deep boom under the fanfare
+      noise(t, 0.4, 0.12, 'lowpass', 2500, 200);
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((f, i) => tone(f, t + 0.06 + i * 0.07, 0.35, 'square', 0.05));
       notes.forEach((f, i) => tone(f * 2, t + 0.06 + i * 0.07, 0.25, 'triangle', 0.035));

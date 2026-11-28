@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>pov (dev)</title><style>body{margin:0;background:#1b1430}canvas{image-rendering:pixelated;width:960px;height:640px}</style></head>
+<body><canvas id="c" width="240" height="160"></canvas>
+<script type="module">
+import { drawPovFar, drawPovNear, drawFpBow, drawFpFist, drawFpHand, drawArrowBack, FP_BOW_POS, FP_TIPS, FP_GRIP, POV_TARGET } from '/src/art/pov.ts';
+import { drawTarget } from '/src/art/sprites.ts';
+const x = document.getElementById('c').getContext('2d'); x.imageSmoothingEnabled = false;
+x.drawImage(drawPovFar().canvas, 0, 0); x.drawImage(drawPovNear().canvas, 0, 0);
+const t = drawTarget(11); x.drawImage(t.canvas, Math.round(POV_TARGET.x - t.w/2), Math.round(POV_TARGET.y - t.h/2));
+const hand = { x: 150, y: 148 };
+x.strokeStyle = '#fbf5ea'; x.lineWidth = 1; x.beginPath(); x.moveTo(FP_TIPS.top.x, FP_TIPS.top.y); x.lineTo(hand.x, hand.y); x.lineTo(FP_TIPS.bottom.x, FP_TIPS.bottom.y); x.stroke();
+x.drawImage(drawFpBow().canvas, FP_BOW_POS.x, FP_BOW_POS.y);
+// arrow
+x.strokeStyle = '#271f35'; x.lineWidth = 4; x.beginPath(); x.moveTo(hand.x, hand.y); x.lineTo(FP_GRIP.x + 6, FP_GRIP.y - 4); x.stroke();
+x.strokeStyle = '#cf9259'; x.lineWidth = 2; x.beginPath(); x.moveTo(hand.x, hand.y); x.lineTo(FP_GRIP.x + 6, FP_GRIP.y - 4); x.stroke();
+x.drawImage(drawFpFist().canvas, FP_GRIP.x - 12, FP_GRIP.y - 9);
+x.drawImage(drawFpHand().canvas, hand.x - 6, hand.y - 8);
+x.drawImage(drawArrowBack().canvas, 180, 100);
+window.done = true;
+</script></body></html>

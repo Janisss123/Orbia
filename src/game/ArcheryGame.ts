@@ -29,7 +29,8 @@ import {
 import { C, RESULT_COLORS } from '@/art/palette';
 import { sfx } from '@/audio/sfx';
 import { landingFor } from './landing';
-import { BOTTOM_TIP, DRAW_PULL, NOCK_Y, STRING_REST_X, TOP_TIP, arrivalAngle, flightPath } from './flight';
+import { PovRig } from './PovRig';
+import { BOTTOM_TIP, DRAW_PULL, IMPACT_ZOOM_HIT, IMPACT_ZOOM_MISS, NOCK_Y, STRING_REST_X, TOP_TIP, arrivalAngle, flightPath, impactFraming } from './flight';
 import type { ResultCategory } from '@core/types.ts';
 
 export interface ShotSpec {
@@ -43,6 +44,13 @@ export interface ShootOptions {
   fast: boolean;
   onImpact?: () => void;
 }
+
+/**
+ * Cinematic shot state machine:
+ * idle → zoom (third-person push-in) → aim (first-person draw) → release
+ *      → follow (chase cam) → impact (close-up on the real target) → return → idle
+ */
+export type CinePhase = 'idle' | 'zoom' | 'aim' | 'release' | 'follow' | 'impact' | 'return';
 
 const hex = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
 
@@ -59,6 +67,11 @@ class RangeScene extends Phaser.Scene {
   private vignette!: Phaser.GameObjects.Rectangle;
   /** Current playback speed (1 normally, >1 while skipping). */
   private speed = 1;
+  private pov!: PovRig;
+  /** Current stage of the cinematic shot. */
+  phase: CinePhase = 'idle';
+  /** Landing offsets of arrows already in the target (for the first-person view). */
+  private landed: { ux: number; uy: number }[] = [];
   private targetBox!: Phaser.GameObjects.Container;
   private tremble = 0;
   private readyResolve!: () => void;
@@ -161,14 +174,17 @@ class RangeScene extends Phaser.Scene {
       });
       petals.setDepth(5);
     }
-    this.vignette = this.add.rectangle(0, 0, SCENE_W, SCENE_H, hex('#0f0b1c'), 1).setOrigin(0, 0).setAlpha(0).setDepth(6);
+    this.vignette = this.add.rectangle(-SCENE_W, -SCENE_H, SCENE_W * 3, SCENE_H * 3, hex('#0f0b1c'), 1).setOrigin(0, 0).setAlpha(0).setDepth(6).setScrollFactor(0);
+    this.cameras.main.setBounds(0, 0, SCENE_W, SCENE_H);
+    this.pov = new PovRig(this);
     this.nocked = this.add.image(0, 0, 'arrow').setOrigin(1, 0.5);
     this.placeNocked();
 
     this.readyResolve();
   }
 
-  update() {
+  update(time: number) {
+    this.pov.update(time);
     this.placeNocked();
     const g = this.stringGfx;
     g.clear();
@@ -220,6 +236,7 @@ class RangeScene extends Phaser.Scene {
     const lx = L.ux * TARGET.R;
     const ly = L.uy * TARGET.R;
     const hole = this.add.rectangle(Math.round(lx), Math.round(ly), 2, 2, hex(C.ink)).setOrigin(0.5);
+    this.landed.push({ ux: L.ux, uy: L.uy });
     const a = this.add.image(lx, ly, 'arrow').setOrigin(ARROW_ENTRY_ORIGIN, 0.5);
     a.setCrop(0, 0, ARROW_W - ARROW_HEAD, ARROW_H);
     this.targetBox.add(hole);
@@ -266,6 +283,167 @@ class RangeScene extends Phaser.Scene {
   }
 
   async shoot(pending: Promise<ShotSpec>, opts: ShootOptions) {
+    // callers still see the rejection; this only stops it being reported as unhandled
+    pending.catch(() => undefined);
+    this.settleCamera();
+    // fast mode and reduced motion keep the short third-person shot
+    if (opts.fast || this.reduced) return this.shootClassic(pending, opts);
+    return this.shootCinematic(pending, opts);
+  }
+
+  /** Snap any in-progress camera move back to the resting full view. */
+  private settleCamera() {
+    const cam = this.cameras.main;
+    cam.zoomEffect.reset();
+    cam.panEffect.reset();
+    cam.setZoom(1);
+    cam.centerOn(SCENE_W / 2, SCENE_H / 2);
+    this.pov.finish();
+    this.phase = 'idle';
+  }
+
+  private async shootCinematic(pending: Promise<ShotSpec>, opts: ShootOptions) {
+    const cam = this.cameras.main;
+
+    // ① ZOOM — push in on the archer as they raise the bow (~0.5 s)
+    this.phase = 'zoom';
+    sfx.zoomIn();
+    this.nocked.setVisible(true).setRotation(0).setAlpha(1);
+    const archerFocus = { x: BOW_POS.x + BOW_GRIP.x - 4, y: BOW_POS.y + BOW_GRIP.y - 6 };
+    cam.zoomTo(2.3, 480, 'Sine.easeInOut', true);
+    cam.pan(archerFocus.x, archerFocus.y, 480, 'Sine.easeInOut', true);
+    this.tweens.add({ targets: this, draw: 0.45, duration: 480, ease: 'Sine.easeInOut' });
+    await this.wait(480);
+
+    // ② AIM — cut into the archer's eyes and draw to full tension (~0.6 s)
+    this.phase = 'aim';
+    cam.zoomEffect.reset();
+    cam.panEffect.reset();
+    cam.setZoom(1);
+    cam.centerOn(SCENE_W / 2, SCENE_H / 2);
+    cam.flash(110, 15, 11, 28);
+    this.draw = 0;
+    this.pov.begin([...this.landed]);
+    sfx.draw(600);
+    const drawn = this.tween({ targets: this.pov, draw: 1, duration: 600, ease: 'Cubic.easeOut' });
+    let shot: ShotSpec;
+    try {
+      [shot] = await Promise.all([pending, drawn]);
+    } catch (e) {
+      // the answer didn't go through: ease off and step back out
+      await drawn;
+      await this.tween({ targets: this.pov, draw: 0.1, duration: 220 });
+      this.settleCamera();
+      this.draw = 0;
+      throw e;
+    }
+    const L = landingFor(shot, this.date, this.version);
+    const zoom = L.hit ? IMPACT_ZOOM_HIT : IMPACT_ZOOM_MISS;
+    const framing = impactFraming(zoom);
+    this.pov.aimAt({ ux: L.ux, uy: L.uy }, framing);
+    const tx = TARGET.x + L.ux * TARGET.R;
+    const ty = TARGET.y + L.uy * TARGET.R;
+
+    // ③ RELEASE — hold your breath… then snap (~0.4 s)
+    this.phase = 'release';
+    this.tweens.add({ targets: this.pov, dimAmount: 0.28, duration: 160 });
+    this.pov.tremble = 1;
+    await this.wait(170);
+    this.pov.tremble = 0;
+    sfx.release();
+    this.pov.release();
+    this.pov.dimAmount = 0;
+    cam.shake(110, 0.01);
+    this.tweens.add({ targets: this.pov, recoil: 1, duration: 60, yoyo: true, ease: 'Quad.easeOut' });
+    const vibe = { v: 1 };
+    this.tweens.add({
+      targets: vibe,
+      v: 0,
+      duration: 380,
+      onUpdate: () => (this.pov.stringVibe = Math.sin(vibe.v * 40) * vibe.v * 7),
+    });
+    await this.wait(90);
+
+    // ④ FOLLOW — the camera chases the arrow; the target rushes closer (~0.55 s)
+    this.phase = 'follow';
+    sfx.whoosh(560);
+    await this.tween({ targets: this.pov, follow: 1, duration: 560, ease: 'Sine.easeIn' });
+
+    // ⑤ IMPACT — cut to the real target at exactly the same framing
+    this.phase = 'impact';
+    this.pov.finish();
+    cam.setZoom(zoom);
+    cam.centerOn(TARGET.x, TARGET.y);
+    this.draw = 0;
+    this.nocked.setVisible(false);
+    const tint = RESULT_COLORS[shot.result].light;
+    const rgb = Phaser.Display.Color.HexStringToColor(tint);
+    cam.flash(shot.result === 'bullseye' ? 220 : 120, rgb.red, rgb.green, rgb.blue);
+    opts.onImpact?.();
+    sfx.impact(shot.result);
+    this.hitStop(shot.result === 'bullseye' ? 140 : 70);
+    this.shake(shot.result);
+    if (L.hit) {
+      const stuck = this.embed(shot, arrivalAngle(tx, ty));
+      if (stuck) this.wobble(stuck);
+      this.burst(tx, ty, shot.result);
+      this.shockwave(tx, ty, shot.result);
+      this.tweens.add({ targets: this.targetBox, x: TARGET.x + 2, duration: 35, yoyo: true, repeat: 1 });
+      if (shot.result === 'bullseye') await this.bullseyeFx(tx, ty);
+      else await this.wait(shot.result === 'extremely_close' ? 620 : 520);
+    } else {
+      // a miss: show where it went, and let the camera drift after it
+      const arrow = this.add.image(tx, ty, 'arrow').setOrigin(ARROW_ENTRY_ORIGIN, 0.5).setRotation(arrivalAngle(tx, ty));
+      if (ty >= GROUND_Y + 2) {
+        arrow.setCrop(0, 0, ARROW_W - ARROW_HEAD, ARROW_H);
+        this.wobble(arrow);
+        this.dust(tx, ty);
+        this.tweens.add({ targets: arrow, alpha: 0, delay: 1900, duration: 500, onComplete: () => arrow.destroy() });
+      } else {
+        this.tweens.add({ targets: arrow, x: tx - 30, y: ty - 4, alpha: 0, scale: 0.5, duration: 380, onComplete: () => arrow.destroy() });
+        this.dust(tx, ty, true);
+      }
+      cam.zoomTo(1.35, 420, 'Sine.easeOut', true);
+      cam.pan(tx + 10, ty, 420, 'Sine.easeOut', true);
+      await this.wait(720);
+    }
+
+    // ⑥ RETURN — glide back to the full range while the result is revealed
+    this.phase = 'return';
+    cam.zoomTo(1, 560, 'Sine.easeInOut', true);
+    cam.pan(SCENE_W / 2, SCENE_H / 2, 560, 'Sine.easeInOut', true, (_c: Phaser.Cameras.Scene2D.Camera, p: number) => {
+      if (p >= 1 && this.phase === 'return') {
+        this.phase = 'idle';
+        this.nocked.setVisible(true);
+      }
+    });
+  }
+
+  /** Expanding pixel ring(s) from the point of impact. */
+  private shockwave(x: number, y: number, result: ResultCategory) {
+    if (this.reduced || result === 'far_away' || result === 'completely_wrong') return;
+    const rings = result === 'bullseye' ? 3 : 1;
+    for (let i = 0; i < rings; i++) {
+      const g = this.add.graphics();
+      const st = { r: 3, a: 1 };
+      this.tweens.add({
+        targets: st,
+        r: result === 'bullseye' ? 60 + i * 18 : 22,
+        a: 0,
+        delay: i * 90,
+        duration: result === 'bullseye' ? 650 : 380,
+        ease: 'Cubic.easeOut',
+        onUpdate: () => {
+          g.clear();
+          g.lineStyle(result === 'bullseye' ? 3 - i : 2, hex(result === 'bullseye' ? C.goldLight : C.purpleLight), st.a);
+          g.strokeCircle(x, y, st.r);
+        },
+        onComplete: () => g.destroy(),
+      });
+    }
+  }
+
+  private async shootClassic(pending: Promise<ShotSpec>, opts: ShootOptions) {
     const fast = opts.fast;
     const reduced = this.reduced;
 
@@ -560,7 +738,12 @@ export class ArcheryGame {
 
   /** Speed up the shot in progress (tap to skip). */
   skip() {
-    this.scene.setSpeed(6);
+    this.scene.setSpeed(16);
+  }
+
+  /** Current cinematic stage (for tests and debugging). */
+  get phase() {
+    return this.scene.phase;
   }
 
   destroy() {
