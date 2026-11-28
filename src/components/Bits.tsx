@@ -97,16 +97,19 @@ export function ResultBanner({ result, points }: { result: ResultKey; points: nu
   return (
     <div className="pointer-events-none flex flex-col items-center gap-1.5 animate-pop">
       <div
-        className="h-display px-3.5 py-1.5 text-[1.65rem] tracking-wide sm:text-4xl"
+        className={`h-display px-3.5 py-1.5 tracking-wide ${result === 'bullseye' ? 'text-[2.1rem] sm:text-5xl' : result === 'completely_wrong' ? 'text-xl sm:text-3xl' : 'text-[1.65rem] sm:text-4xl'}`}
         style={{ background: c.base, color: fg, border: '3px solid #0f0b1c', boxShadow: `inset 3px 3px 0 ${c.light}, inset -3px -3px 0 ${c.dark}, 0 5px 0 #0f0b1c` }}
       >
         {RESULT_LABELS[result]}
       </div>
       <div
-        className="h-display text-2xl text-cream sm:text-3xl"
-        style={{ textShadow: '2px 0 #0f0b1c,-2px 0 #0f0b1c,0 2px #0f0b1c,0 -2px #0f0b1c,3px 3px #0f0b1c', color: points ? '#ffe58f' : '#fbf5ea' }}
+        className={`h-display ${result === 'bullseye' ? 'animate-bob text-[2.6rem] sm:text-6xl' : 'text-2xl sm:text-3xl'}`}
+        style={{
+          textShadow: '2px 0 #0f0b1c,-2px 0 #0f0b1c,0 2px #0f0b1c,0 -2px #0f0b1c,3px 3px #0f0b1c',
+          color: result === 'bullseye' ? '#f6c445' : points ? '#ffe58f' : '#bfbbc7',
+        }}
       >
-        +<CountUp value={points} duration={500} />
+        +<CountUp value={points} duration={result === 'bullseye' ? 700 : 500} />
       </div>
     </div>
   );

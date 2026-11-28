@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { HeroScene } from '@/components/HeroScene';
-import { CountUp, Countdown, ProgressPips, Spinner } from '@/components/Bits';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArcherHero } from '@/components/ArcherHero';
+import { Countdown, ProgressPips, Spinner } from '@/components/Bits';
 import { Footer, Header, ScoringLegend } from '@/components/Layout';
 import { LeaderboardList } from '@/components/LeaderboardList';
 import { PixelIcon } from '@/components/PixelIcon';
-import { TargetIcon } from '@/components/Art';
-import { useApiData, useSession } from '@/auth/SessionProvider';
-import { formatDateLong, formatNumber } from '@/lib/format';
+import { TargetIcon, Wordmark } from '@/components/Art';
+import { useApiData } from '@/auth/SessionProvider';
+import { formatNumber } from '@/lib/format';
 import { unlockAudio } from '@/audio/sfx';
 import type { DailyState } from '@core/types.ts';
 import type { ResultKey } from '@/art/palette';
@@ -38,6 +38,7 @@ function PlayCta({ state, loading }: { state: DailyState | null; loading: boolea
 }
 
 function TitleScreen() {
+  const navigate = useNavigate();
   const { data: state, loading, error, reload } = useApiData((api) => api.getState());
   // a new ORBIA starts at 00:00 UTC — refresh without needing a page reload
   useEffect(() => {
@@ -48,51 +49,46 @@ function TitleScreen() {
     return () => clearTimeout(t);
   }, [state, reload]);
   const results = (state?.shots.map((s) => s.result) ?? []) as ResultKey[];
+  const destination = state?.complete ? '/results' : '/play';
 
   return (
-    <section className="stage pb-8 sm:pb-12" aria-labelledby="tagline">
+    <section className="stage" aria-labelledby="tagline">
       <Header dark />
-      <div className="mx-auto grid w-full max-w-5xl gap-5 px-4 pt-2 sm:px-6 md:grid-cols-[1fr_1.25fr] md:gap-x-10 md:pt-8">
-        <div className="animate-fadein md:col-start-1 md:row-start-1 md:self-end">
-          <div className="label text-gold/90">The daily estimation game</div>
-          <h1 id="tagline" className="h-display mt-2 text-[2.6rem] text-cream sm:text-6xl" style={{ textShadow: '0 4px 0 #0f0b1c' }}>
-            How close can you get?
-          </h1>
-          <p className="mt-3 hidden max-w-sm text-lg text-cream/75 md:block">Seven hard questions. Seven arrows. Your estimate decides where each one lands.</p>
-        </div>
-        <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
-          <div className="viewport -mx-4 border-x-0 sm:mx-0 sm:border-x-[3px]">
-            <HeroScene />
-            {state && (
-              <div className="pointer-events-none absolute left-2 top-2 bg-night/80 px-2 py-1">
-                <span className="font-label text-[10px] uppercase tracking-wider text-gold">Daily #{state.challengeNumber}</span>
-              </div>
-            )}
-            {state && state.shots.length > 0 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-night/80 p-1.5">
-                <ProgressPips results={results} current={state.complete ? undefined : state.shots.length} size="sm" dark />
-              </div>
-            )}
+      <div className="mx-auto grid w-full max-w-5xl items-center gap-x-10 gap-y-4 px-4 pb-8 pt-1 sm:px-6 md:grid-cols-[1.15fr_1fr] md:pb-14 md:pt-6">
+        <div className="-mx-4 sm:mx-0 md:order-1">
+          <div className="viewport border-x-0 sm:border-x-[3px]">
+            <ArcherHero onPlay={() => navigate(destination)} label={state?.complete ? 'See today’s results' : 'Play today’s ORBIA'} />
           </div>
         </div>
-        <div className="md:col-start-1 md:row-start-2 md:self-start md:pt-2">
-          <PlayCta state={state} loading={loading} />
-          <DayLine state={state} error={error?.message} />
+        <div className="text-center md:order-2 md:text-left">
+          <div className="hidden md:block">
+            <Wordmark size="lg" />
+          </div>
+          <h1 id="tagline" className="h-display text-[2.1rem] text-cream sm:text-5xl md:mt-5" style={{ textShadow: '0 4px 0 #0f0b1c' }}>
+            How close can you get?
+          </h1>
+          <div className="mt-4">
+            <PlayCta state={state} loading={loading} />
+          </div>
+          <DayLine state={state} error={error?.message} results={results} />
         </div>
       </div>
     </section>
   );
 }
 
-function DayLine({ state, error }: { state: DailyState | null; error?: string }) {
-  if (error && !state) return <p className="mt-3 text-center text-sm text-cherry-light md:text-left">Couldn’t load today’s challenge: {error}</p>;
-  if (!state) return <p className="mt-3 h-5" />;
+function DayLine({ state, error, results }: { state: DailyState | null; error?: string; results: ResultKey[] }) {
+  if (error && !state) return <p className="mt-3 text-sm text-cherry-light">Couldn’t load today’s challenge: {error}</p>;
+  if (!state) return <p className="mt-3 h-6" />;
   return (
-    <p className="mt-3 text-center text-sm text-cream/70 md:text-left">
-      {formatDateLong(state.date)} · same 7 questions for everyone ·{' '}
-      {state.complete ? 'next in ' : 'resets in '}
-      <Countdown to={state.resetsAt} className="font-display font-bold text-cream" />
-    </p>
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-cream/70 md:justify-start">
+      <span className="font-label text-[11px] uppercase tracking-wider text-gold">Daily #{state.challengeNumber}</span>
+      {state.shots.length > 0 && <ProgressPips results={results} current={state.complete ? undefined : state.shots.length} size="sm" dark />}
+      <span>
+        {state.complete ? 'Next in ' : 'Resets in '}
+        <Countdown to={state.resetsAt} className="font-display font-bold text-cream" />
+      </span>
+    </div>
   );
 }
 
@@ -112,51 +108,6 @@ function TodayBoard() {
         </Link>
       </div>
       <div className="mt-3">{board ? <LeaderboardList entries={board.entries} me={board.me} compact /> : <Spinner label="Loading" />}</div>
-    </section>
-  );
-}
-
-function StatsStrip() {
-  const { mode, user } = useSession();
-  const { data: p } = useApiData((api) => api.getProfile());
-  const s = p?.stats;
-  if (!s || (s.challengesCompleted === 0 && s.shots === 0)) return null;
-  const items: [string, number, 'flame' | 'trophy' | 'calendar' | 'target'][] = [
-    ['Streak', s.effectiveStreak, 'flame'],
-    ['Best', s.bestScore, 'trophy'],
-    ['Played', s.challengesCompleted, 'calendar'],
-    ['Bullseyes', s.counts.bullseye, 'target'],
-  ];
-  return (
-    <section aria-labelledby="stats-title">
-      <div className="flex items-end justify-between gap-3">
-        <h2 id="stats-title" className="h-display text-2xl">
-          Your record
-        </h2>
-        <Link to="/profile" className="mb-1 text-sm font-bold text-orchid-dark underline decoration-2 underline-offset-4">
-          Profile
-        </Link>
-      </div>
-      <div className="mt-3 grid grid-cols-4 gap-2">
-        {items.map(([label, value, icon]) => (
-          <div key={label} className="card-soft flex flex-col items-center gap-1 px-1 py-3 text-center">
-            <PixelIcon name={icon} size={16} className={icon === 'flame' ? 'text-coral-dark' : 'text-orchid'} />
-            <span className="font-display text-xl font-bold leading-none tabular-nums">
-              <CountUp value={value} duration={700} />
-            </span>
-            <span className="label text-[9px] text-ink-mute">{label}</span>
-          </div>
-        ))}
-      </div>
-      {user?.isGuest && mode === 'supabase' && (
-        <p className="mt-2 text-xs text-ink-mute">
-          Guest progress lives in this browser.{' '}
-          <Link to="/profile" className="font-bold text-orchid-dark underline">
-            Save it with an account
-          </Link>
-          .
-        </p>
-      )}
     </section>
   );
 }
@@ -181,7 +132,6 @@ export default function Home() {
       <main className="mx-auto grid w-full max-w-5xl gap-12 px-4 pt-10 sm:px-6 md:grid-cols-2 md:gap-x-12">
         <TodayBoard />
         <div className="grid content-start gap-10">
-          <StatsStrip />
           <section aria-labelledby="score-title">
             <div className="flex items-center gap-3">
               <TargetIcon size={36} R={10} />

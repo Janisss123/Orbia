@@ -46,6 +46,8 @@ export class PovRig {
   speedLines = false;
   arrowNocked = true;
   stringVibe = 0;
+  /** 0 → 1 as the foreground (bow, hands) falls away when the arrow-cam takes over. */
+  fgDrop = 0;
 
   private root: Phaser.GameObjects.Container;
   private far: Phaser.GameObjects.Image;
@@ -108,9 +110,17 @@ export class PovRig {
     this.stringVibe = 0;
     this.speedLines = false;
     this.arrowNocked = true;
+    this.fgDrop = 0;
     this.flyer.setVisible(false);
+    for (const o of [this.far, this.near, this.world, this.target, this.fx]) o.setVisible(true);
     this.root.setVisible(true);
     this.update(0);
+  }
+
+  /** Hand the world over to the arrow-cam; only the falling bow stays on top. */
+  enterFlight() {
+    for (const o of [this.far, this.near, this.world, this.target, this.fx, this.flyer]) o.setVisible(false);
+    this.speedLines = false;
   }
 
   aimAt(landing: { ux: number; uy: number }, end: PovEnd) {
@@ -121,7 +131,6 @@ export class PovRig {
   release() {
     this.arrowNocked = false;
     this.speedLines = true;
-    this.flyer.setVisible(true);
   }
 
   finish() {
@@ -200,9 +209,9 @@ export class PovRig {
     // foreground: bow, hands, string, arrow — breathing, trembling, recoiling
     const breathe = Math.sin(time / 420) * 1.2;
     const jitter = this.tremble ? (Math.random() - 0.5) * this.tremble * 2 : 0;
-    const drop = Math.min(1, f * 2.6) ** 1.5 * 190;
+    const drop = Math.max(Math.min(1, f * 2.6) ** 1.5, this.fgDrop ** 1.4) * 190;
     this.fg.setPosition(jitter, breathe + this.recoil * 7 + drop);
-    this.fg.setAlpha(1 - Math.min(1, f * 2.2));
+    this.fg.setAlpha(1 - Math.min(1, Math.max(f * 2.2, this.fgDrop * 1.3)));
     const dw = Math.max(0, this.draw);
     const hx = HAND_REST.x + (HAND_FULL.x - HAND_REST.x) * dw;
     const hy = HAND_REST.y + (HAND_FULL.y - HAND_REST.y) * dw;

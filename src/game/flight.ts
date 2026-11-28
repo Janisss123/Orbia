@@ -49,3 +49,43 @@ export function impactFraming(zoom: number) {
   const top = Math.min(Math.max(TARGET.y - viewH / 2, 0), SCENE_H - viewH);
   return { x: (TARGET.x - left) * zoom, y: (TARGET.y - top) * zoom, r: TARGET.R * zoom, left, top };
 }
+
+// ─────────────────────────── Arrow-cam projection ───────────────────────────
+/** Pinhole camera for the flight: world units, target radius 1 at (0, TY, D). */
+export const FLIGHT_WORLD = { F: 120, D: 14, TY: 1.6, HORIZON: 80, CX: SCENE_W / 2, START_R: 11, START_Y: 70 };
+
+export interface FlightCam {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export function projectFlight(cam: FlightCam, x: number, y: number, z: number) {
+  const { F, HORIZON, CX } = FLIGHT_WORLD;
+  const dz = z - cam.z;
+  return { x: CX + ((x - cam.x) * F) / dz, y: HORIZON - ((y - cam.y) * F) / dz, k: F / dz, dz };
+}
+
+/**
+ * The camera path for one flight. It starts on the first-person aim framing
+ * (small target above the horizon) and ends exactly on `end` — the framing the
+ * impact close-up uses — so the cut is seamless.
+ */
+export function flightCamPath(end: { x: number; y: number; r: number }) {
+  const { F, D, TY, HORIZON, CX, START_R, START_Y } = FLIGHT_WORLD;
+  const dz0 = F / START_R;
+  const c0 = { x: 0, y: TY - (HORIZON - START_Y) / START_R, z: D - dz0 };
+  const dz1 = F / end.r;
+  const c1 = { x: -(end.x - CX) * (dz1 / F), y: TY + (end.y - HORIZON) * (dz1 / F), z: D - dz1 };
+  const at = (t: number): FlightCam => {
+    // fast launch, steady cruise, a short brake as the target fills the frame
+    const ez = 0.55 * t + 0.45 * (1 - (1 - t) ** 2);
+    const s = t * t * (3 - 2 * t);
+    return {
+      x: c0.x + (c1.x - c0.x) * s,
+      y: c0.y + (c1.y - c0.y) * s + Math.sin(t * Math.PI * 3) * 0.03 * (1 - t),
+      z: c0.z + (c1.z - c0.z) * ez,
+    };
+  };
+  return { start: c0, end: c1, at };
+}

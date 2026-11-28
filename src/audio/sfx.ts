@@ -120,6 +120,22 @@ export const sfx = {
     const t = now();
     noise(t, ms / 1000, 0.09, 'bandpass', 500, 2400, 1.5);
   },
+  /** Wind rushing past the arrow; good shots shimmer as they fly. */
+  flight(ms: number, result: ResultCategory) {
+    const t = now();
+    const d = ms / 1000;
+    noise(t, d, 0.07, 'bandpass', 350, 1600, 1.2);
+    noise(t + d * 0.7, d * 0.3, 0.05, 'highpass', 1500, 4000);
+    const shimmer: Partial<Record<ResultCategory, { notes: number[]; vol: number }>> = {
+      bullseye: { notes: [1568, 1760, 2093, 2349, 2637], vol: 0.035 },
+      extremely_close: { notes: [1319, 1568, 1760], vol: 0.025 },
+      close: { notes: [1047, 1319], vol: 0.015 },
+    };
+    const sh = shimmer[result];
+    if (!sh) return;
+    const count = Math.floor(d * 6);
+    for (let i = 0; i < count; i++) tone(sh.notes[i % sh.notes.length], t + 0.2 + i * (d / count) * 0.9, 0.18, 'triangle', sh.vol);
+  },
   impact(result: ResultCategory) {
     const t = now();
     if (result === 'completely_wrong') {

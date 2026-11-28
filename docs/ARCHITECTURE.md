@@ -71,16 +71,17 @@ Every answer plays a 2D pixel-art sequence driven by an explicit state machine
 | `zoom` | Camera pushes in on the archer, who raises and starts drawing the bow | 480 |
 | `aim` | Cut to first person: parallax range, foreground bow, hands, string drawn to full tension while the server scores the answer | 600 + network |
 | `release` | Breath-hold tremble and dim, then the string snaps and vibrates, with camera recoil and speed lines | 260 |
-| `follow` | Chase cam: the target swells hyperbolically and layers rush past at different rates, while the arrow, seen from behind, flies to its landing point | 560 |
+| `follow` | **Arrow-cam** (`FlightRig.ts`): a pinhole camera rides just behind and above the arrow through a projected 2D world. The ground stripes, lane, fence posts, trees, hay bales and bunting all scale by 1/depth and stream past, and the target grows. The arrow stays large and in the centre. It carries a result-coloured trail of glow, light ribbons, pooled flake and streak particles and gold sparkles: richest for Bullseye, none for a miss. The camera path (`flightCamPath`) starts on the aim framing and ends exactly on the impact framing | 2400 |
 | `impact` | Hard cut to the real target, zoomed and clamped with `impactFraming()`, so the arrow lands at the same screen point. Hit-stop, flash tinted with the result colour, burst, shockwave and shake, with Bullseye strongest. Misses drift the camera after the arrow | 520–950 |
 | `return` | The camera glides back to the full range while the result panel appears | 560 |
 
-The result is revealed about 2.6–2.9 s after Fire (measured in the browser). Skip
+The result is revealed about 4.3–4.8 s after Fire (measured in the browser), of which about 2.4 s is spent riding with the arrow. Skip
 (tap, Space, Enter or Esc) runs the rest at 16× speed. Fast mode and
 `prefers-reduced-motion` use the short third-person shot (about 0.9 s). The
 landing position always comes from `landingFor()`: animation never changes
-where an arrow lands, and `tests/cinematic.test.ts` checks that the first-person
-end frame and the close-up agree for every category. If the request fails
+where an arrow lands, and `tests/cinematic.test.ts` checks that the flight starts on the aim
+framing, ends on the impact framing, moves forward monotonically, and lands every
+arrow on its scored spot. If the request fails
 mid-aim, the sequence backs out to `idle` and the input unlocks.
 
 ## Daily selection (`core/selection.ts`)

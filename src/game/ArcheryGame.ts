@@ -30,6 +30,10 @@ import { C, RESULT_COLORS } from '@/art/palette';
 import { sfx } from '@/audio/sfx';
 import { landingFor } from './landing';
 import { PovRig } from './PovRig';
+import { FlightRig } from './FlightRig';
+
+/** How long the camera rides with the arrow. */
+export const FLIGHT_MS = 2400;
 import { BOTTOM_TIP, DRAW_PULL, IMPACT_ZOOM_HIT, IMPACT_ZOOM_MISS, NOCK_Y, STRING_REST_X, TOP_TIP, arrivalAngle, flightPath, impactFraming } from './flight';
 import type { ResultCategory } from '@core/types.ts';
 
@@ -68,6 +72,7 @@ class RangeScene extends Phaser.Scene {
   /** Current playback speed (1 normally, >1 while skipping). */
   private speed = 1;
   private pov!: PovRig;
+  private flight!: FlightRig;
   /** Current stage of the cinematic shot. */
   phase: CinePhase = 'idle';
   /** Landing offsets of arrows already in the target (for the first-person view). */
@@ -177,6 +182,7 @@ class RangeScene extends Phaser.Scene {
     this.vignette = this.add.rectangle(-SCENE_W, -SCENE_H, SCENE_W * 3, SCENE_H * 3, hex('#0f0b1c'), 1).setOrigin(0, 0).setAlpha(0).setDepth(6).setScrollFactor(0);
     this.cameras.main.setBounds(0, 0, SCENE_W, SCENE_H);
     this.pov = new PovRig(this);
+    this.flight = new FlightRig(this);
     this.nocked = this.add.image(0, 0, 'arrow').setOrigin(1, 0.5);
     this.placeNocked();
 
@@ -185,6 +191,7 @@ class RangeScene extends Phaser.Scene {
 
   update(time: number) {
     this.pov.update(time);
+    this.flight.update(time);
     this.placeNocked();
     const g = this.stringGfx;
     g.clear();
@@ -299,6 +306,7 @@ class RangeScene extends Phaser.Scene {
     cam.setZoom(1);
     cam.centerOn(SCENE_W / 2, SCENE_H / 2);
     this.pov.finish();
+    this.flight.finish();
     this.phase = 'idle';
   }
 
@@ -364,10 +372,14 @@ class RangeScene extends Phaser.Scene {
     });
     await this.wait(90);
 
-    // ④ FOLLOW — the camera chases the arrow; the target rushes closer (~0.55 s)
+    // ④ FOLLOW — the arrow-cam: ride with the arrow down the range (~2.4 s)
     this.phase = 'follow';
-    sfx.whoosh(560);
-    await this.tween({ targets: this.pov, follow: 1, duration: 560, ease: 'Sine.easeIn' });
+    this.pov.enterFlight();
+    this.tweens.add({ targets: this.pov, fgDrop: 1, duration: 320, ease: 'Quad.easeIn' });
+    this.flight.begin({ result: shot.result, landing: { ux: L.ux, uy: L.uy }, end: framing, hits: [...this.landed], reduced: this.reduced });
+    sfx.flight(FLIGHT_MS, shot.result);
+    await this.tween({ targets: this.flight, t: 1, duration: FLIGHT_MS, ease: 'Linear' });
+    this.flight.finish();
 
     // ⑤ IMPACT — cut to the real target at exactly the same framing
     this.phase = 'impact';
